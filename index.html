@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TradeOS - AI Mobile POS</title>
     <style>
-        /* --- Global Reset & Golden Luxury Dark Theme (Setup 1 & 2) --- */
+        /* --- Global Reset & Golden Luxury Dark Theme (Exact Original Design) --- */
         * {
             margin: 0;
             padding: 0;
@@ -20,6 +20,7 @@
             justify-content: center;
             align-items: center;
             min-height: 100vh;
+            padding: 16px;
         }
 
         /* Mobile Screen Container */
@@ -33,7 +34,7 @@
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 16px;
         }
 
         /* 1. Top Navigation */
@@ -56,10 +57,41 @@
             margin-top: 4px;
         }
 
+        /* API & Customer Mini Bar (Matches Dark Theme) */
+        .config-box {
+            background-color: #181818;
+            border: 1px solid #2A2A2A;
+            border-radius: 12px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .dark-input {
+            width: 100%;
+            background-color: #0D0D0D;
+            border: 1px solid #333333;
+            color: #FFFFFF;
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .dark-input:focus {
+            border-color: #D4AF37;
+        }
+
+        .row-2 {
+            display: flex;
+            gap: 8px;
+        }
+
         /* 2. Main Action Area (Mic Button) */
         .action-area {
             text-align: center;
-            padding: 15px 0;
+            padding: 8px 0;
         }
 
         .mic-button {
@@ -80,7 +112,7 @@
             transform: scale(1.03);
         }
 
-        /* Mic Button Recording State with Yellow Glowing Pulse Animation (Setup 2) */
+        /* Mic Button Recording State with Yellow Glowing Pulse Animation */
         .mic-button.recording {
             background-color: #D4AF37 !important;
             color: #0D0D0D !important;
@@ -100,22 +132,62 @@
             margin-top: 10px;
         }
 
+        /* Alert Banner for Missing Word / Wrong Data / Low Stock */
+        .alert-banner {
+            display: none;
+            background-color: #2A1215;
+            border: 1px solid #E5484D;
+            color: #FF8B8B;
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .alert-banner.low-stock {
+            background-color: #29210D;
+            border-color: #D4AF37;
+            color: #F5D77F;
+        }
+
         /* 3. Real-Time Text Log Area */
         .log-area {
             background-color: #1A1A1A;
             border: 1px solid #333333;
             border-radius: 12px;
-            padding: 14px;
+            padding: 12px;
             text-align: center;
         }
 
         #live-text {
+            width: 100%;
+            background: transparent;
+            border: none;
             color: #CCCCCC;
             font-size: 14px;
             font-style: italic;
+            text-align: center;
+            resize: none;
+            outline: none;
         }
 
-        /* 4. Quick Summary Card */
+        .parse-mini-btn {
+            margin-top: 6px;
+            background-color: #222222;
+            color: #D4AF37;
+            border: 1px solid #3A3A3A;
+            border-radius: 8px;
+            padding: 5px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .parse-mini-btn:hover {
+            border-color: #D4AF37;
+        }
+
+        /* 4. Quick Summary Card + Dynamic Cart */
         .summary-card {
             background-color: #181818;
             border: 1px solid #2A2A2A;
@@ -123,7 +195,7 @@
             padding: 16px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 10px;
         }
 
         .summary-card h2 {
@@ -131,18 +203,63 @@
             color: #D4AF37;
             border-bottom: 1px solid #2A2A2A;
             padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .cart-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 130px;
+            overflow-y: auto;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #121212;
+            border: 1px solid #262626;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 12px;
+        }
+
+        .cart-item-title {
+            color: #FFFFFF;
+            font-weight: 600;
+        }
+
+        .cart-item-sub {
+            color: #888888;
+            font-size: 11px;
         }
 
         .bill-row {
             display: flex;
             justify-content: space-between;
-            font-size: 14px;
+            font-size: 13px;
             color: #DDDDDD;
         }
 
         .gold-text {
             color: #D4AF37;
             font-size: 16px;
+        }
+
+        /* Live Receipt Preview Box */
+        .receipt-box {
+            background-color: #0D0D0D;
+            border: 1px dashed #3A3A3A;
+            border-radius: 12px;
+            padding: 12px;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 11px;
+            color: #CCCCCC;
+            white-space: pre-wrap;
+            line-height: 1.4;
         }
 
         /* 5. Clean Action Buttons */
@@ -156,9 +273,9 @@
             background-color: #222222;
             color: #FFFFFF;
             border: 1px solid #444444;
-            padding: 12px;
+            padding: 12px 8px;
             border-radius: 12px;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
             transition: background-color 0.2s;
@@ -173,9 +290,9 @@
             background-color: #D4AF37;
             color: #0D0D0D;
             border: none;
-            padding: 12px;
+            padding: 12px 8px;
             border-radius: 12px;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 700;
             cursor: pointer;
             transition: background-color 0.2s;
@@ -189,33 +306,58 @@
 <body>
 
     <div class="mobile-screen">
-        <!-- Top Navigation -->
+        <!-- 1. Top Navigation -->
         <div class="top-nav">
             <h1>TradeOS</h1>
             <div class="subtitle">Boliye aur Hisab Kijiye</div>
         </div>
 
-        <!-- Main Action Area (Mic Button) -->
+        <!-- OpenAI API Key & Customer Info -->
+        <div class="config-box">
+            <input type="password" id="apiKeyInput" class="dark-input" placeholder="OpenAI API Key (sk-...)" />
+            <div class="row-2">
+                <input type="text" id="customerName" class="dark-input" placeholder="Customer Name (e.g. Rashid)" />
+                <input type="text" id="customerPhone" class="dark-input" placeholder="WhatsApp (92300...)" />
+            </div>
+        </div>
+
+        <!-- 2. Main Action Area (Mic Button) -->
         <div class="action-area">
             <button id="micBtn" class="mic-button">🎙️ Tap to Speak</button>
-            <div id="statusMsg" class="status-msg">Aawaz sun li gayi hai!</div>
+            <div id="statusMsg" class="status-msg">Tap kar ke bill bolein (Whisper + GPT-4o)</div>
         </div>
 
-        <!-- Real-Time Text Log Area -->
+        <!-- Missing Word / Wrong Data / Low Stock Alert -->
+        <div id="alertBanner" class="alert-banner"></div>
+        <div id="stockBanner" class="alert-banner low-stock"></div>
+
+        <!-- 3. Real-Time Text Log Area -->
         <div class="log-area">
-            <p id="live-text">हां भाई पांच किलो वाला डाल दे</p>
+            <textarea id="live-text" rows="2" placeholder="Yahan awaaz ka text aayega ya khud likhein...">Rashid ne 2 kilo cheeni 150 rate se aur 1 oil 500 ka liya, 500 cash diya</textarea>
+            <button id="parseTextBtn" class="parse-mini-btn">⚡ AI Parse Text (GPT-4o)</button>
         </div>
 
-        <!-- Quick Summary Card (Updated by Setup 3 Parser) -->
+        <!-- 4. Quick Summary Card (Live Dynamic Cart) -->
         <div class="summary-card">
-            <h2>Bill Summary</h2>
-            <div class="bill-row">
-                <span>Item Name:</span>
-                <span id="itemName">--</span>
+            <h2>
+                <span>Bill Summary</span>
+                <span id="itemCountBadge" style="font-size:12px; color:#888888;">0 Items</span>
+            </h2>
+
+            <div id="cartList" class="cart-list">
+                <div class="bill-row">
+                    <span>Item Name:</span>
+                    <span>--</span>
+                </div>
+            </div>
+
+            <div class="bill-row" style="border-top:1px solid #2A2A2A; padding-top:8px;">
+                <span>Paid (Cash/Online):</span>
+                <span id="paidAmount">0 PKR</span>
             </div>
             <div class="bill-row">
-                <span>Quantity:</span>
-                <span id="itemQty">--</span>
+                <span>Udhaar (Balance):</span>
+                <span id="udhaarAmount" style="color:#FF8B8B;">0 PKR</span>
             </div>
             <div class="bill-row" style="font-weight: 700;">
                 <span>Total Price:</span>
@@ -223,126 +365,429 @@
             </div>
         </div>
 
-        <!-- Clean Action Buttons -->
+        <!-- Live Thermal Receipt Preview -->
+        <div id="receiptPreview" class="receipt-box">========== TRADEOS POS ==========
+Customer: Walk-in
+---------------------------------
+No items added yet.
+=================================</div>
+
+        <!-- 5. Clean Action Buttons (Row 1: Clear + Bluetooth Print) -->
         <div class="action-buttons">
-            <button id="newItemBtn" class="btn-secondary">➕ Naya Item Jodein</button>
-            <button id="saveBtn" class="btn-primary">💾 Bill Save / Print</button>
+            <button id="newItemBtn" class="btn-secondary">➕ Naya Bill</button>
+            <button id="btPrintBtn" class="btn-primary">🖨️ BT Print</button>
+        </div>
+
+        <!-- Row 2: WhatsApp Share + Save -->
+        <div class="action-buttons">
+            <button id="whatsappBtn" class="btn-secondary" style="border-color:#D4AF37; color:#D4AF37;">📲 WhatsApp Share</button>
+            <button id="saveBtn" class="btn-primary">💾 Bill Save</button>
         </div>
     </div>
 
-    <!-- JavaScript: Web Speech API (Setup 2) + Smart Voice Parser Engine (Setup 3) -->
     <script>
+        // --- DOM Elements ---
+        const apiKeyInput = document.getElementById('apiKeyInput');
+        const customerNameInput = document.getElementById('customerName');
+        const customerPhoneInput = document.getElementById('customerPhone');
         const micBtn = document.getElementById('micBtn');
         const statusMsg = document.getElementById('statusMsg');
         const liveText = document.getElementById('live-text');
+        const parseTextBtn = document.getElementById('parseTextBtn');
+        const alertBanner = document.getElementById('alertBanner');
+        const stockBanner = document.getElementById('stockBanner');
+        const cartList = document.getElementById('cartList');
+        const itemCountBadge = document.getElementById('itemCountBadge');
+        const paidAmountElem = document.getElementById('paidAmount');
+        const udhaarAmountElem = document.getElementById('udhaarAmount');
+        const totalPriceElem = document.getElementById('totalPrice');
+        const receiptPreview = document.getElementById('receiptPreview');
         const newItemBtn = document.getElementById('newItemBtn');
+        const btPrintBtn = document.getElementById('btPrintBtn');
+        const whatsappBtn = document.getElementById('whatsappBtn');
         const saveBtn = document.getElementById('saveBtn');
 
-        const itemNameElem = document.getElementById('itemName');
-        const itemQtyElem = document.getElementById('itemQty');
-        const totalPriceElem = document.getElementById('totalPrice');
-
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        let recognition = null;
+        // --- App State & Local Inventory (Low Stock Monitoring) ---
+        let cartItems = [];
+        let paidAmount = 0;
+        let udhaarAmount = 0;
+        let mediaRecorder = null;
+        let audioChunks = [];
         let isRecording = false;
+        let btCharacteristic = null;
 
-        if (SpeechRecognition) {
-            recognition = new SpeechRecognition();
-            recognition.continuous = true;
-            recognition.interimResults = true;
-            recognition.lang = 'ur-PK'; // Urdu / English mixed support
+        const inventory = {
+            cheeni: { name: 'Cheeni (Sugar)', stock: 12, lowThreshold: 5 },
+            chini: { name: 'Cheeni (Sugar)', stock: 12, lowThreshold: 5 },
+            sugar: { name: 'Cheeni (Sugar)', stock: 12, lowThreshold: 5 },
+            oil: { name: 'Cooking Oil', stock: 4, lowThreshold: 5 },
+            tel: { name: 'Cooking Oil', stock: 4, lowThreshold: 5 },
+            ata: { name: 'Atta (Flour)', stock: 20, lowThreshold: 6 },
+            atta: { name: 'Atta (Flour)', stock: 20, lowThreshold: 6 },
+            chawal: { name: 'Chawal (Rice)', stock: 8, lowThreshold: 5 },
+            daal: { name: 'Daal', stock: 3, lowThreshold: 4 },
+            doodh: { name: 'Doodh (Milk)', stock: 15, lowThreshold: 5 }
+        };
 
-            recognition.onstart = () => {
-                isRecording = true;
-                micBtn.classList.add('recording');
-                micBtn.textContent = 'Listening...';
-                statusMsg.textContent = 'Sun raha hoon...';
-            };
-
-            recognition.onresult = (event) => {
-                let transcript = '';
-                for (let i = event.resultIndex; i < event.results.length; ++i) {
-                    transcript += event.results[i][0].transcript;
-                }
-                liveText.textContent = transcript;
-                
-                // --- SETUP 3: SMART VOICE PARSER ENGINE ---
-                parseVoiceInput(transcript);
-            };
-
-            recognition.onerror = (event) => {
-                console.error('Speech error:', event.error);
-                statusMsg.textContent = 'Error: ' + event.error;
-                stopUI();
-            };
-
-            recognition.onend = () => {
-                stopUI();
-            };
-        } else {
-            statusMsg.textContent = 'Speech Recognition not supported in this browser.';
-            micBtn.disabled = true;
+        // --- Sound Alarm (Web Audio API Beep for Errors / Low Stock) ---
+        function playAlarmSound(type = 'error') {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type === 'error' ? 'sawtooth' : 'sine';
+                osc.frequency.setValueAtTime(type === 'error' ? 520 : 780, ctx.currentTime);
+                gain.gain.setValueAtTime(0.18, ctx.currentTime);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.35);
+            } catch (e) {
+                console.warn('Audio alarm blocked:', e);
+            }
         }
 
-        // Smart Parser Function to extract Quantity and calculate amounts
-        function parseVoiceInput(text) {
-            let lowerText = text.toLowerCase();
-            
-            // Extract numbers (quantity or price) using regex
-            let numbers = lowerText.match(/\d+/g);
-            let qty = '--';
-            let price = 0;
+        function showAlert(msg) {
+            alertBanner.style.display = 'block';
+            alertBanner.textContent = '⚠️ ' + msg;
+            playAlarmSound('error');
+        }
 
-            if (numbers && numbers.length > 0) {
-                qty = numbers[0] + ' kg / unit';
-                // Dummy smart price calculation example (e.g., qty * 150 PKR per unit if price not explicitly stated)
-                price = parseInt(numbers[0]) * 150; 
+        function hideAlert() {
+            alertBanner.style.display = 'none';
+            alertBanner.textContent = '';
+        }
+
+        function showStockAlert(msg) {
+            stockBanner.style.display = 'block';
+            stockBanner.textContent = '📦 Low Stock: ' + msg;
+            playAlarmSound('stock');
+        }
+
+        // --- 1. Whisper API Speech-to-Text Mic ---
+        micBtn.addEventListener('click', async () => {
+            const apiKey = apiKeyInput.value.trim();
+            if (!apiKey) {
+                showAlert('Pehle upar OpenAI API Key (sk-...) paste karein!');
+                return;
             }
 
-            // Simple item detection keywords
-            let detectedItem = 'General Item';
-            if (lowerText.includes('chini') || lowerText.includes('चीनी')) detectedItem = 'Chini (Sugar)';
-            else if (lowerText.includes('doodh') || lowerText.includes('दूध')) detectedItem = 'Doodh (Milk)';
-            else if (lowerText.includes('daal') || lowerText.includes('दाल')) detectedItem = 'Daal';
-            else if (lowerText.includes('chawal') || lowerText.includes('चावल')) detectedItem = 'Chawal (Rice)';
-            else if (text.trim().length > 0) detectedItem = text.slice(0, 20) + '...';
-
-            // Update UI with parsed values
-            itemNameElem.textContent = detectedItem;
-            itemQtyElem.textContent = qty;
-            totalPriceElem.textContent = price + ' PKR';
-        }
-
-        function stopUI() {
-            isRecording = false;
-            micBtn.classList.remove('recording');
-            micBtn.textContent = '🎙️ Tap to Speak';
-            statusMsg.textContent = 'Aawaz sun li gayi hai!';
-        }
-
-        micBtn.addEventListener('click', () => {
-            if (!recognition) return;
-            if (isRecording) {
-                recognition.stop();
-            } else {
+            if (!isRecording) {
                 try {
-                    recognition.start();
-                } catch (e) {
-                    console.error(e);
+                    hideAlert();
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    audioChunks = [];
+                    mediaRecorder = new MediaRecorder(stream);
+
+                    mediaRecorder.ondataavailable = (e) => {
+                        if (e.data.size > 0) audioChunks.push(e.data);
+                    };
+
+                    mediaRecorder.onstop = async () => {
+                        stream.getTracks().forEach(t => t.stop());
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                        await transcribeWithWhisper(audioBlob, apiKey);
+                    };
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    micBtn.classList.add('recording');
+                    micBtn.textContent = '⏹️ Stop & Parse';
+                    statusMsg.textContent = 'Sun raha hoon... Dobara tap karein stop karne ke liye';
+                } catch (err) {
+                    showAlert('Mic permission nahi mili: ' + err.message);
                 }
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording');
+                micBtn.textContent = '🎙️ Tap to Speak';
+                statusMsg.textContent = 'Whisper AI awaaz ko text mein badal raha hai...';
             }
         });
 
+        async function transcribeWithWhisper(audioBlob, apiKey) {
+            try {
+                const formData = new FormData();
+                formData.append('file', audioBlob, 'voice.webm');
+                formData.append('model', 'whisper-1');
+
+                const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${apiKey}` },
+                    body: formData
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error?.message || 'Whisper API Error');
+                }
+
+                liveText.value = data.text;
+                statusMsg.textContent = 'Aawaz sun li gayi! GPT-4o bill bana raha hai...';
+                await parseWithGPT4o(data.text, apiKey);
+            } catch (err) {
+                statusMsg.textContent = 'Whisper error aaya';
+                showAlert(err.message);
+            }
+        }
+
+        // --- 2. GPT-4o Structured JSON Parser + If-Else Validation ---
+        parseTextBtn.addEventListener('click', async () => {
+            const apiKey = apiKeyInput.value.trim();
+            const text = liveText.value.trim();
+            if (!apiKey) {
+                showAlert('Pehle upar OpenAI API Key (sk-...) paste karein!');
+                return;
+            }
+            if (!text) {
+                showAlert('Pehle koi bill jumla bolein ya likhein!');
+                return;
+            }
+            hideAlert();
+            statusMsg.textContent = 'GPT-4o bill samajh raha hai...';
+            await parseWithGPT4o(text, apiKey);
+        });
+
+        async function parseWithGPT4o(spokenText, apiKey) {
+            const systemPrompt = `You are TradeOS AI Billing Parser for Pakistani retail shops (Urdu/Hindi/Roman Urdu/English).
+Extract structured billing data and return ONLY valid JSON in this exact format:
+{
+  "customer_name": "string or empty",
+  "items": [
+    { "name": "string", "qty": number, "unit": "kg/pcs/ltr", "rate": number, "total": number }
+  ],
+  "paid_amount": number,
+  "udhaar_amount": number,
+  "missing_fields": ["list any missing rate, quantity, or unclear item"]
+}
+Rules:
+- If rate or qty is missing for an item, set it to 0 and add a clear note in missing_fields.
+- Calculate item total = qty * rate if both exist.
+- If paid_amount is mentioned, set it; otherwise set paid_amount = grand total and udhaar_amount = 0.`;
+
+            try {
+                const res = await fetch('https://api.openai.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: 'gpt-4o',
+                        response_format: { type: 'json_object' },
+                        messages: [
+                            { role: 'system', content: systemPrompt },
+                            { role: 'user', content: spokenText }
+                        ],
+                        temperature: 0.1
+                    })
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error?.message || 'GPT-4o API Error');
+                }
+
+                const parsed = JSON.parse(data.choices[0].message.content);
+                applyParsedBill(parsed);
+            } catch (err) {
+                statusMsg.textContent = 'GPT-4o parsing fail hui';
+                showAlert(err.message);
+            }
+        }
+
+        function applyParsedBill(parsed) {
+            // --- IF-ELSE CONDITION: Missing Word / Wrong Data Check ---
+            if (!parsed.items || parsed.items.length === 0) {
+                showAlert('Koi item samajh nahi aaya! Dobara saaf bolein (maslan: 2 kilo cheeni 150 rate).');
+                statusMsg.textContent = 'Data adhoora hai';
+                return;
+            }
+
+            let validationErrors = [];
+            if (parsed.missing_fields && parsed.missing_fields.length > 0) {
+                validationErrors.push(...parsed.missing_fields);
+            }
+
+            parsed.items.forEach(item => {
+                if (!item.qty || item.qty <= 0) {
+                    validationErrors.push(`${item.name} ki quantity missing hai`);
+                }
+                if (!item.rate || item.rate <= 0) {
+                    validationErrors.push(`${item.name} ka rate (qeemat) missing hai`);
+                }
+            });
+
+            if (validationErrors.length > 0) {
+                showAlert('Missing / Galat Data: ' + validationErrors.join(' | '));
+            } else {
+                hideAlert();
+            }
+
+            // Update Customer Name if detected
+            if (parsed.customer_name && parsed.customer_name.trim() !== '') {
+                customerNameInput.value = parsed.customer_name.trim();
+            }
+
+            // Add items to cart & check Low Stock
+            let lowStockWarnings = [];
+            parsed.items.forEach(item => {
+                const qty = Number(item.qty) || 0;
+                const rate = Number(item.rate) || 0;
+                const total = Number(item.total) || (qty * rate);
+
+                cartItems.push({
+                    name: item.name,
+                    qty: qty,
+                    unit: item.unit || 'pcs',
+                    rate: rate,
+                    total: total
+                });
+
+                // Low Stock Check
+                const key = item.name.toLowerCase();
+                for (const invKey in inventory) {
+                    if (key.includes(invKey)) {
+                        inventory[invKey].stock = Math.max(0, inventory[invKey].stock - qty);
+                        if (inventory[invKey].stock <= inventory[invKey].lowThreshold) {
+                            lowStockWarnings.push(`${inventory[invKey].name} sirf ${inventory[invKey].stock} bacha hai!`);
+                        }
+                        break;
+                    }
+                }
+            });
+
+            if (lowStockWarnings.length > 0) {
+                showStockAlert(lowStockWarnings.join(' | '));
+            }
+
+            const grandTotal = cartItems.reduce((sum, i) => sum + i.total, 0);
+            paidAmount = parsed.paid_amount !== undefined ? Number(parsed.paid_amount) : grandTotal;
+            udhaarAmount = parsed.udhaar_amount !== undefined
+                ? Number(parsed.udhaar_amount)
+                : Math.max(0, grandTotal - paidAmount);
+
+            renderCartAndReceipt();
+            statusMsg.textContent = 'Bill update ho gaya!';
+        }
+
+        // --- 3. Live Dynamic Cart & Receipt Renderer ---
+        function renderCartAndReceipt() {
+            itemCountBadge.textContent = `${cartItems.length} Item${cartItems.length === 1 ? '' : 's'}`;
+
+            if (cartItems.length === 0) {
+                cartList.innerHTML = `<div class="bill-row"><span>Item Name:</span><span>--</span></div>`;
+            } else {
+                cartList.innerHTML = cartItems.map((item, idx) => `
+                    <div class="cart-item">
+                        <div>
+                            <div class="cart-item-title">${idx + 1}. ${item.name}</div>
+                            <div class="cart-item-sub">${item.qty} ${item.unit} × ${item.rate} PKR</div>
+                        </div>
+                        <div style="color:#D4AF37; font-weight:700;">${item.total} PKR</div>
+                    </div>
+                `).join('');
+            }
+
+            const grandTotal = cartItems.reduce((sum, i) => sum + i.total, 0);
+            paidAmountElem.textContent = `${paidAmount} PKR`;
+            udhaarAmountElem.textContent = `${udhaarAmount} PKR`;
+            totalPriceElem.textContent = `${grandTotal} PKR`;
+
+            const cust = customerNameInput.value.trim() || 'Walk-in';
+            const dateStr = new Date().toLocaleString('en-PK');
+            let lines = [
+                '========== TRADEOS POS ==========',
+                `Date: ${dateStr}`,
+                `Customer: ${cust}`,
+                '---------------------------------'
+            ];
+
+            if (cartItems.length === 0) {
+                lines.push('No items added yet.');
+            } else {
+                cartItems.forEach((item, i) => {
+                    lines.push(`${i + 1}. ${item.name} (${item.qty}${item.unit} x ${item.rate}) = ${item.total}`);
+                });
+                lines.push('---------------------------------');
+                lines.push(`TOTAL:  ${grandTotal} PKR`);
+                lines.push(`PAID:   ${paidAmount} PKR`);
+                lines.push(`UDHAAR: ${udhaarAmount} PKR`);
+            }
+            lines.push('=================================');
+            receiptPreview.textContent = lines.join('\n');
+        }
+
+        // --- 4. Bluetooth Thermal Printer (Web Bluetooth ESC/POS) ---
+        btPrintBtn.addEventListener('click', async () => {
+            if (cartItems.length === 0) {
+                showAlert('Print karne ke liye pehle bill mein items add karein!');
+                return;
+            }
+            if (!navigator.bluetooth) {
+                showAlert('Is browser/device par Web Bluetooth available nahi hai.');
+                return;
+            }
+
+            try {
+                if (!btCharacteristic) {
+                    statusMsg.textContent = 'Bluetooth printer dhoondh raha hai...';
+                    const device = await navigator.bluetooth.requestDevice({
+                        acceptAllDevices: true,
+                        optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb']
+                    });
+                    const server = await device.gatt.connect();
+                    const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
+                    btCharacteristic = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
+                }
+
+                const encoder = new TextEncoder();
+                const receiptData = encoder.encode(receiptPreview.textContent + '\n\n\n');
+                await btCharacteristic.writeValue(receiptData);
+                statusMsg.textContent = 'Thermal printer par receipt print ho gayi!';
+            } catch (err) {
+                showAlert('Bluetooth Printer Error: ' + err.message);
+            }
+        });
+
+        // --- 5. WhatsApp Share ---
+        whatsappBtn.addEventListener('click', () => {
+            if (cartItems.length === 0) {
+                showAlert('WhatsApp par bhejne ke liye pehle items add karein!');
+                return;
+            }
+            const phone = customerPhoneInput.value.replace(/[^\d]/g, '');
+            const msg = encodeURIComponent(receiptPreview.textContent);
+            const url = phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+            window.open(url, '_blank');
+        });
+
+        // --- New Bill / Clear & Save ---
         newItemBtn.addEventListener('click', () => {
-            liveText.textContent = 'Naya item shuru kiya gaya hai...';
-            itemNameElem.textContent = '--';
-            itemQtyElem.textContent = '--';
-            totalPriceElem.textContent = '0 PKR';
+            cartItems = [];
+            paidAmount = 0;
+            udhaarAmount = 0;
+            liveText.value = '';
+            customerNameInput.value = '';
+            customerPhoneInput.value = '';
+            hideAlert();
+            stockBanner.style.display = 'none';
+            renderCartAndReceipt();
+            statusMsg.textContent = 'Naya bill shuru kiya gaya hai!';
         });
 
         saveBtn.addEventListener('click', () => {
-            alert('Bill successfully saved / printed!');
+            if (cartItems.length === 0) {
+                showAlert('Save karne ke liye pehle bill banayein!');
+                return;
+            }
+            localStorage.setItem('tradeos_last_bill', receiptPreview.textContent);
+            statusMsg.textContent = 'Bill mehfooz (save) ho gaya hai!';
+            alert('Bill successfully saved!');
         });
+
+        customerNameInput.addEventListener('input', renderCartAndReceipt);
     </script>
 </body>
 </html>
