@@ -118,27 +118,35 @@
             margin-top: 10px;
         }
 
+        .urdu-box {
+            direction: rtl;
+            text-align: right;
+            font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", Tahoma, sans-serif;
+            line-height: 1.75;
+        }
+
         .alert-banner {
             display: none;
             background-color: #2A1215;
             border: 1px solid #E5484D;
-            color: #FF8B8B;
+            color: #FF9B9B;
             border-radius: 12px;
-            padding: 10px 12px;
-            font-size: 12px;
-            line-height: 1.4;
+            padding: 10px 14px;
+            font-size: 13px;
+            white-space: pre-line;
         }
 
         .info-banner {
             display: none;
             background-color: #1B1810;
             border: 1px solid #D4AF37;
-            color: #F3D578;
+            color: #F5DC8A;
             border-radius: 12px;
-            padding: 10px 12px;
-            font-size: 12px;
-            line-height: 1.45;
+            padding: 10px 14px;
+            font-size: 13px;
             white-space: pre-line;
+            max-height: 240px;
+            overflow-y: auto;
         }
 
         .log-area {
@@ -281,14 +289,14 @@
 
         <div class="action-area">
             <button id="micBtn" class="mic-button">🎙️ Tap to Speak</button>
-            <div id="statusMsg" class="status-msg">Boliye aur hisab kijiye</div>
+            <div id="statusMsg" class="status-msg">بولیے اور حساب کیجیے</div>
         </div>
 
-        <div id="alertBanner" class="alert-banner"></div>
-        <div id="infoBanner" class="info-banner"></div>
+        <div id="alertBanner" class="alert-banner urdu-box"></div>
+        <div id="infoBanner" class="info-banner urdu-box"></div>
 
         <div class="log-area">
-            <textarea id="live-text" rows="2" placeholder="Yahan boli hui baat aayegi..."></textarea>
+            <textarea id="live-text" rows="2" placeholder="یہاں بولی ہوئی بات آئے گی..."></textarea>
         </div>
 
         <div class="summary-card">
@@ -342,15 +350,14 @@
         const saveBtn = document.getElementById('saveBtn');
 
         const STORAGE_KEYS = {
-            SHOP_NAME: 'tradeos_shop_name_v2',
-            INVENTORY: 'tradeos_inventory_v2',
-            UDHAAR: 'tradeos_udhaar_v2',
-            BILLS: 'tradeos_bills_v2'
+            SHOP_NAME: 'tradeos_shop_name_v3',
+            INVENTORY: 'tradeos_inventory_v3',
+            UDHAAR: 'tradeos_udhaar_v3',
+            BILLS: 'tradeos_bills_v3'
         };
 
         let shopName = localStorage.getItem(STORAGE_KEYS.SHOP_NAME) || '';
         let godam = JSON.parse(localStorage.getItem(STORAGE_KEYS.INVENTORY) || '{}');
-        // udhaarLedger format: { "ahmed": { name: "Ahmed", balance: 200, records: [ { date, itemsSummary, billTotal, cashPaid, udhaarAdded } ] } }
         let udhaarLedger = JSON.parse(localStorage.getItem(STORAGE_KEYS.UDHAAR) || '{}');
         let savedBills = JSON.parse(localStorage.getItem(STORAGE_KEYS.BILLS) || '[]');
 
@@ -389,9 +396,9 @@
             } catch (e) {}
         }
 
-        function showAlert(msg) {
+        function showUrduAlert(msg) {
             alertBanner.style.display = 'block';
-            alertBanner.textContent = 'Alert: ' + msg;
+            alertBanner.textContent = '⚠️ انتباہ: ' + msg;
             playAlertBeep();
         }
 
@@ -400,7 +407,7 @@
             alertBanner.textContent = '';
         }
 
-        function showInfo(msg) {
+        function showUrduInfo(msg) {
             infoBanner.style.display = 'block';
             infoBanner.textContent = msg;
         }
@@ -479,7 +486,7 @@
         micBtn.addEventListener('click', async () => {
             const apiKey = apiKeyInput.value.trim();
             if (!apiKey) {
-                showAlert('Pehle OpenAI API Key (sk-...) paste karein.');
+                showUrduAlert('پہلے اوپر OpenAI API Key (sk-...) پیسٹ کریں۔');
                 return;
             }
 
@@ -503,17 +510,17 @@
                     mediaRecorder.start();
                     isRecording = true;
                     micBtn.classList.add('recording');
-                    micBtn.textContent = 'Stop';
-                    statusMsg.textContent = 'Sun raha hoon...';
+                    micBtn.textContent = '⏹️ Stop';
+                    statusMsg.textContent = 'سن رہا ہوں...';
                 } catch (err) {
-                    showAlert('Mic access nahi mila: ' + err.message);
+                    showUrduAlert('مائیک کی اجازت نہیں ملی: ' + err.message);
                 }
             } else {
                 mediaRecorder.stop();
                 isRecording = false;
                 micBtn.classList.remove('recording');
-                micBtn.textContent = 'Tap to Speak';
-                statusMsg.textContent = 'Aawaz samajh raha hoon...';
+                micBtn.textContent = '🎙️ Tap to Speak';
+                statusMsg.textContent = 'آواز سمجھ رہا ہوں...';
             }
         });
 
@@ -523,7 +530,7 @@
                 fd.append('file', blob, 'speech.webm');
                 fd.append('model', 'whisper-1');
                 fd.append('language', 'ur');
-                fd.append('prompt', 'Dukaan ka hisab, Lux soap, Lifebuoy soap, Cooking Oil, Ghee, Cheeni, Aata, Chawal, Daal, Pona Pao, Sawa Pao, Aadha Kilo, Derh Kilo, Godam Updated, Udhaar, Total Sale, Munafa.');
+                fd.append('prompt', 'دکان کا حساب، بل، چینی، گھی، آٹا، چاول، دال، کوکنگ آئل، لکس صابن، پونا پاؤ، سوا پاؤ، آدھا کلو، ڈیڑھ کلو، گودام، ادھار، ٹوٹل سیل، منافع، کینسل، واپسی۔');
 
                 const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
                     method: 'POST',
@@ -538,58 +545,48 @@
                 liveText.value = spoken;
 
                 if (!spoken || spoken.length < 2) {
-                    showAlert('Aawaz saaf nahi aayi, dobara bolein.');
-                    statusMsg.textContent = 'Dobara bolein';
+                    showUrduAlert('آواز صاف نہیں آئی، براہ کرم دوبارہ بولیں۔');
+                    statusMsg.textContent = 'دوبارہ بولیں';
                     return;
                 }
 
                 await processCommandWithGPT(spoken, apiKey);
             } catch (err) {
-                showAlert(err.message);
-                statusMsg.textContent = 'Error aaya';
+                showUrduAlert('خرابی پیش آئی: ' + err.message);
+                statusMsg.textContent = 'خرابی آئی';
             }
         }
 
         async function processCommandWithGPT(text, apiKey) {
-            statusMsg.textContent = 'Hisab tayar ho raha hai...';
-
-            const udhaarSummaryForGPT = Object.keys(udhaarLedger).map(k => ({
-                name: udhaarLedger[k].name,
-                balance: udhaarLedger[k].balance,
-                recordsCount: udhaarLedger[k].records?.length || 0
-            }));
+            statusMsg.textContent = 'حساب تیار ہو رہا ہے...';
 
             const memorySnapshot = {
                 shopName,
                 godam,
-                udhaarCustomers: udhaarSummaryForGPT,
-                savedBillsCount: savedBills.length,
+                udhaarCustomers: Object.keys(udhaarLedger),
+                savedBillCustomers: [...new Set(savedBills.map(b => b.customerName).filter(Boolean))],
+                currentBillItems: currentBill.items.map(i => ({ name: i.name, qty: i.qty, rate: i.rate })),
                 currentCustomer: currentBill.customerName
             };
 
-            const systemPrompt = `You are TradeOS AI assistant for a Pakistani shopkeeper.
-CRITICAL OUTPUT RULE:
-- Write EVERY text field in clear Roman Urdu / English ONLY. NEVER use Devanagari/Hindi script (no ka, ki, hai, etc. in Hindi characters).
-- Fix misheard/phonetic shop words intelligently:
-  * "cooking oil" / "oil" / "gundni" (when in oil/ghee context) -> "Cooking Oil"
-  * "lux" / "laksh" / "laks" -> "Lux Soap"
-  * "lifebuoy" / "life boy" / "boy" (in soap context) -> "Lifebuoy Soap"
-  * "cheeni" / "chini" -> "Cheeni"
-  * "ghee" -> "Ghee"
-- Handle weights:
-  * "pona pao" / "pauna pao" = 0.1875 kg (qty_display: "Pona Pao")
-  * "sawa pao" = 0.3125 kg (qty_display: "Sawa Pao")
-  * "aadha pao" = 0.125 kg (qty_display: "Aadha Pao")
-  * "1 pao" = 0.25 kg (qty_display: "1 Pao")
-  * "aadha kilo" = 0.5 kg (qty_display: "Aadha Kilo")
-  * "derh kilo" = 1.5 kg (qty_display: "Derh Kilo")
-  * For countable units like soap/packets/pcs, qty_unit = "pcs" and qty_display = "<N> pcs".
+            const systemPrompt = `You are TradeOS AI assistant for a Pakistani retail shop.
+CRITICAL LANGUAGE & FORMAT RULES:
+1. "missing_alerts" MUST ALWAYS be written in clear Urdu script (اُردو) — e.g., "چاول کا ریٹ نہیں بتایا گیا، براہ کرم ریٹ بتائیں۔"
+2. Item names in "bill_items" and "godam_updates" MUST be clean Roman Urdu / English (NO Devanagari/Hindi script ever) — e.g., "Cheeni", "Chawal", "Cooking Oil", "Ghee", "Aata", "Lux Soap", "Lifebuoy Soap", "Aloo".
+3. Fix misheard words: "gundni" -> "Cooking Oil", "laksh/laks" -> "Lux Soap", "boy/life boy" -> "Lifebuoy Soap".
+4. Weights:
+   - "pona pao" = 0.1875 kg (qty_display: "Pona Pao")
+   - "sawa pao" = 0.3125 kg (qty_display: "Sawa Pao")
+   - "aadha pao" = 0.125 kg (qty_display: "Aadha Pao")
+   - "1 pao" = 0.25 kg (qty_display: "1 Pao")
+   - "aadha kilo" = 0.5 kg (qty_display: "Aadha Kilo")
+   - "derh kilo" = 1.5 kg (qty_display: "Derh Kilo")
 
 Stored memory: ${JSON.stringify(memorySnapshot)}
 
 Return ONLY valid JSON:
 {
-  "intent": "bill_add" | "set_shop_name" | "godam_update" | "godam_list" | "voice_search" | "check_udhaar" | "all_udhaar_list" | "sale_report" | "today_profit" | "get_last_bill",
+  "intent": "bill_add" | "bill_cancel_item" | "saved_bill_modify" | "get_customer_bill" | "set_shop_name" | "godam_update" | "godam_list" | "voice_search" | "check_udhaar" | "all_udhaar_detailed" | "sale_report" | "all_bills_detailed" | "today_profit" | "get_last_bill",
   "sale_scope": "all" | "today" | "yesterday",
   "shop_name": "string or null",
   "customer_name": "string or null",
@@ -598,27 +595,42 @@ Return ONLY valid JSON:
   "udhaar_amount": number or null,
   "search_item": "string or null",
   "godam_updates": [
-    { "name": "string", "qty": number, "unit": "kg" | "pcs", "rate": number or null, "cost_rate": number or null, "mode": "set" | "add" | "subtract" }
+    { "name": "string", "qty": number, "unit": "kg" | "pcs", "rate": number or null, "cost_rate": number or null, "mode": "set" | "add" | "subtract" | "delete" }
   ],
   "bill_items": [
     { "name": "string", "qty_display": "string", "qty": number, "unit": "kg" | "pcs", "rate": number or null, "cost_rate": number or null }
   ],
-  "missing_alerts": ["string"]
+  "modify_action": {
+    "customer_name": "string or null",
+    "item_name": "string",
+    "qty_to_remove": number,
+    "unit": "kg" | "pcs"
+  },
+  "missing_alerts": ["Urdu script alert string"]
 }
 
-Intent Rules:
-1. If user is adding/updating stock in godam/store ("mere paas 50 lux soap hain aur rate 80", "godam mein 20 kilo cheeni daal do"), set intent="godam_update" and fill godam_updates. Do NOT make a customer bill for pure godam stock entry.
-2. If user asks all udhaar / who owes money ("kis kis ka udhaar hai", "sab ka udhaar batao", "kitne logon ka udhaar hai"), set intent="all_udhaar_list".
-3. If user asks a specific person's udhaar or what they bought on udhaar ("Ahmed ka udhaar batao", "Ahmed ne kya liya tha aur kitna diya"), set intent="check_udhaar" and customer_name.
-4. If user asks total sale / all time sale ("total sale batao", "shuru se ab tak ki sale", "purani saari sale"), set intent="sale_report" and sale_scope="all".
-5. If user asks today's sale ("aaj ki total sale"), set intent="sale_report" and sale_scope="today".
-6. If user asks yesterday's sale ("kal ki sale"), set intent="sale_report" and sale_scope="yesterday".
-7. If user asks godam list ("godam mein kya kya hai"), set intent="godam_list".
-8. If user searches an item ("lux soap hai kya", "cheeni kitni hai"), set intent="voice_search" and search_item.
-9. If user asks profit ("aaj ka munafa" / "profit"), set intent="today_profit".
-10. If user asks old/last bill ("purana bill dikhao"), set intent="get_last_bill".
-11. If user sets shop name ("meri dukan ka naam ... hai"), set intent="set_shop_name" and shop_name.
-12. Otherwise set intent="bill_add". If rate is not spoken, check stored godam[item].rate; if still unknown, set rate=null and add alert in missing_alerts.`;
+STRICT INTENT RULES:
+A. GODAM vs BILL DISTINCTION (CRITICAL):
+   - ONLY use "godam_update" if the user EXPLICITLY mentions "godam", "stock", "store", "mere paas itne hain", or explicitly asks to remove/zero/cancel an item FROM GODAM ("aloo ko godam se cancel kar do" -> mode="delete", "aloo ko zero kar do" -> mode="set", qty=0).
+   - If the user says "140 kilo cheeni kar do" or "5 kilo aata daal do" WITHOUT mentioning godam/stock, this is a CUSTOMER BILL ("bill_add"), NEVER "godam_update".
+   - If the user says "140 kilo cheeni cancel kar do" (without mentioning godam), use "bill_cancel_item" to remove/reduce it from the current bill, NOT godam!
+
+B. SAVED BILL RETURN / EDIT (e.g. "Fatima ke bill se aadha kilo cooking oil wapsi/cancel kar do"):
+   - Use intent="saved_bill_modify" with customer_name="Fatima", item_name="Cooking Oil", qty_to_remove=0.5.
+
+C. CUSTOMER BILL LOOKUP (e.g. "Fatima ka bill send karo / dikhao"):
+   - Use intent="get_customer_bill" with customer_name="Fatima".
+
+D. UDHAAR REPORTS:
+   - Whenever user asks about all udhaar ("jitne bhi bandon ka udhaar hai wo send karo", "sab ka udhaar batao", "kitne logon ne udhaar liya hai"), ALWAYS use intent="all_udhaar_detailed" (which returns every person's name, balance, AND full itemized timestamped details).
+   - If user asks for a specific person's udhaar ("Ahmed ka udhaar batao"), use intent="check_udhaar" with customer_name="Ahmed".
+
+E. SALE vs DETAILED BILLS REPORTS:
+   - "aaj jitni bhi kamai hui hai / total sale send karo" -> intent="sale_report" (item-wise summary + total).
+   - "aaj ke saare bill date aur time ke saath send karo / aaj jitne customer ke bill bane hain" -> intent="all_bills_detailed".
+
+F. MISSING RATE CHECK:
+   - In "bill_add", check EVERY item individually! Even if 3 items have rates and 1 item (like Chawal) does NOT have a rate spoken AND has no saved rate in godam, set that item's rate=null AND add an Urdu alert in "missing_alerts": "<Item> کا ریٹ نہیں بتایا گیا، براہ کرم ریٹ بتائیں۔"`;
 
             try {
                 const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -644,8 +656,8 @@ Intent Rules:
                 const parsed = JSON.parse(data.choices[0].message.content);
                 handleParsedIntent(parsed);
             } catch (err) {
-                showAlert(err.message);
-                statusMsg.textContent = 'Parsing mein masla aaya';
+                showUrduAlert('حساب سمجھنے میں خرابی آئی: ' + err.message);
+                statusMsg.textContent = 'خرابی آئی';
             }
         }
 
@@ -662,19 +674,19 @@ Intent Rules:
 
         function formatSaleReport(scope) {
             let filtered = savedBills;
-            let title = 'All-Time Total Sale';
+            let title = 'کل سیل (شروع سے اب تک)';
             if (scope === 'today') {
                 const tKey = getDateKey();
                 filtered = savedBills.filter(b => b.dateKey === tKey);
-                title = 'Aaj Ki Sale';
+                title = 'آج کی کل کمائی / سیل';
             } else if (scope === 'yesterday') {
                 const yKey = getYesterdayKey();
                 filtered = savedBills.filter(b => b.dateKey === yKey);
-                title = 'Kal Ki Sale';
+                title = 'کل کی سیل';
             }
 
             if (filtered.length === 0) {
-                return `${title}: 0 PKR\nBiki hui items: Koi record nahi mila.`;
+                return `${title}: 0 PKR\nکوئی بل محفوظ نہیں ملا۔`;
             }
 
             const totalAmount = filtered.reduce((sum, b) => sum + (Number(b.total) || 0), 0);
@@ -691,10 +703,53 @@ Intent Rules:
             });
 
             const itemsLines = Object.values(itemTotals).map(x =>
-                `- ${x.name}: ${x.qty} ${x.unit} (${x.amount} PKR)`
+                `• ${x.name}: ${x.qty} ${x.unit} — ${x.amount} PKR`
             );
 
-            return `${title}: ${totalAmount} PKR (${filtered.length} bills)\nBiki Hui Items:\n` + (itemsLines.length ? itemsLines.join('\n') : '- None');
+            return `${title}: ${totalAmount} PKR (کل بل: ${filtered.length})\nبکی ہوئی اشیاء:\n` + itemsLines.join('\n');
+        }
+
+        function formatAllBillsDetailed(scope) {
+            let filtered = savedBills;
+            let title = 'تمام محفوظ بلوں کی مکمل تفصیل';
+            if (scope === 'today') {
+                const tKey = getDateKey();
+                filtered = savedBills.filter(b => b.dateKey === tKey);
+                title = 'آج کے تمام کسٹمر بل (تاریخ اور وقت کے ساتھ)';
+            } else if (scope === 'yesterday') {
+                const yKey = getYesterdayKey();
+                filtered = savedBills.filter(b => b.dateKey === yKey);
+                title = 'کل کے تمام کسٹمر بل';
+            }
+
+            if (filtered.length === 0) {
+                return `${title}:\nکوئی بل نہیں ملا۔`;
+            }
+
+            const blocks = filtered.map((b, idx) => {
+                const cust = b.customerName || 'عام گاہک (Walk-in)';
+                const itemsStr = (b.items || []).map(i => `   - ${i.name}: ${i.qtyDisplay} × ${i.rate} = ${i.total} PKR`).join('\n');
+                return `بل #${idx + 1} | کسٹمر: ${cust}\nوقت: ${b.date}\n${itemsStr}\nٹوٹل: ${b.total} PKR | ادھار: ${b.udhaar || 0} PKR`;
+            });
+
+            return `${title}:\n\n` + blocks.join('\n------------------------\n');
+        }
+
+        function formatAllUdhaarDetailed() {
+            const entries = Object.values(udhaarLedger).filter(c => (Number(c.balance) || 0) > 0);
+            if (entries.length === 0) {
+                return 'اس وقت کسی بھی گاہک کے ذمے کوئی ادھار باقی نہیں ہے (0 PKR)۔';
+            }
+
+            const grandUdhaar = entries.reduce((s, c) => s + (Number(c.balance) || 0), 0);
+            const blocks = entries.map((c, idx) => {
+                const recLines = (c.records || []).map(r =>
+                    `   • وقت: ${r.date}\n     سامان: ${r.itemsSummary}\n     کل بل: ${r.billTotal} PKR | نقد دیا: ${r.cashPaid} PKR | ادھار: ${r.udhaarAdded} PKR`
+                ).join('\n');
+                return `${idx + 1}. نام: ${c.name} — کل باقی ادھار: ${c.balance} PKR` + (recLines ? `\n${recLines}` : '');
+            });
+
+            return `تمام ادھار والے گاہکوں کی مکمل تفصیل (کل تعداد: ${entries.length} | مجموعی ادھار: ${grandUdhaar} PKR):\n\n` + blocks.join('\n------------------------\n');
         }
 
         function handleParsedIntent(p) {
@@ -704,15 +759,25 @@ Intent Rules:
             if (p.intent === 'set_shop_name' && p.shop_name) {
                 shopName = p.shop_name.trim();
                 persistState();
-                showInfo(`Dukaan ka naam save ho gaya: ${shopName}`);
-                statusMsg.textContent = 'Dukaan ka naam save ho gaya';
+                showUrduInfo(`دکان کا نام ہمیشہ کے لیے محفوظ کر دیا گیا ہے: ${shopName}`);
+                statusMsg.textContent = 'دکان کا نام محفوظ ہو گیا';
                 return;
             }
 
             if (p.intent === 'godam_update' && Array.isArray(p.godam_updates) && p.godam_updates.length > 0) {
-                const updatedNames = [];
+                const msgs = [];
                 p.godam_updates.forEach(u => {
                     const key = findGodamKey(u.name);
+                    if (u.mode === 'delete') {
+                        if (godam[key]) {
+                            delete godam[key];
+                            msgs.push(`${u.name} کو گودام کی فہرست سے مکمل ختم کر دیا گیا ہے۔`);
+                        } else {
+                            msgs.push(`${u.name} گودام میں موجود نہیں تھا۔`);
+                        }
+                        return;
+                    }
+
                     const existing = godam[key] || { name: u.name, stock: 0, unit: u.unit || 'kg', rate: 0, costRate: 0 };
                     const qty = Number(u.qty) || 0;
                     if (u.mode === 'subtract') {
@@ -726,23 +791,23 @@ Intent Rules:
                     if (u.rate && Number(u.rate) > 0) existing.rate = Number(u.rate);
                     if (u.cost_rate && Number(u.cost_rate) > 0) existing.costRate = Number(u.cost_rate);
                     godam[key] = existing;
-                    updatedNames.push(`${existing.name}: ${existing.stock} ${existing.unit}${existing.rate ? ` (Rate ${existing.rate})` : ''}`);
+                    msgs.push(`${existing.name}: ${existing.stock} ${existing.unit}${existing.rate ? ` (ریٹ: ${existing.rate} PKR)` : ''}`);
                 });
                 persistState();
-                showInfo('Godam Updated:\n' + updatedNames.join('\n'));
-                statusMsg.textContent = 'Godam Updated';
+                showUrduInfo('گودام اپڈیٹ ہو گیا:\n' + msgs.join('\n'));
+                statusMsg.textContent = 'گودام اپڈیٹ ہو گیا';
                 return;
             }
 
             if (p.intent === 'godam_list') {
                 const keys = Object.keys(godam);
                 if (keys.length === 0) {
-                    showInfo('Godam abhi khali hai.');
+                    showUrduInfo('گودام اس وقت خالی ہے۔');
                 } else {
-                    const listText = keys.map(k => `- ${godam[k].name || k}: ${godam[k].stock} ${godam[k].unit || 'kg'} (Rate: ${godam[k].rate || 0})`).join('\n');
-                    showInfo('Godam Stock:\n' + listText);
+                    const listText = keys.map(k => `• ${godam[k].name || k}: ${godam[k].stock} ${godam[k].unit || 'kg'} (ریٹ: ${godam[k].rate || 0} PKR)`).join('\n');
+                    showUrduInfo('گودام کا موجودہ اسٹاک:\n' + listText);
                 }
-                statusMsg.textContent = 'Godam list tayar';
+                statusMsg.textContent = 'گودام کی فہرست تیار ہے';
                 return;
             }
 
@@ -750,23 +815,17 @@ Intent Rules:
                 const key = findGodamKey(p.search_item || '');
                 const found = godam[key];
                 if (found) {
-                    showInfo(`${found.name || key}: Godam mein ${found.stock} ${found.unit || 'kg'} mojood hai (Rate: ${found.rate || 0} PKR).`);
+                    showUrduInfo(`${found.name || key}: گودام میں ${found.stock} ${found.unit || 'kg'} موجود ہے (ریٹ: ${found.rate || 0} PKR)۔`);
                 } else {
-                    showInfo(`${p.search_item || 'Item'} ka record godam mein nahi mila.`);
+                    showUrduInfo(`${p.search_item || 'یہ آئٹم'} گودام میں موجود نہیں ہے۔`);
                 }
-                statusMsg.textContent = 'Search mukammal';
+                statusMsg.textContent = 'تلاش مکمل ہو گئی';
                 return;
             }
 
-            if (p.intent === 'all_udhaar_list') {
-                const entries = Object.values(udhaarLedger).filter(c => (Number(c.balance) || 0) > 0);
-                if (entries.length === 0) {
-                    showInfo('Kisi customer ka baqi udhaar nahi hai (0 PKR).');
-                } else {
-                    const lines = entries.map(c => `- ${c.name}: ${c.balance} PKR`);
-                    showInfo('Sab Customers Ka Udhaar:\n' + lines.join('\n'));
-                }
-                statusMsg.textContent = 'Udhaar list tayar';
+            if (p.intent === 'all_udhaar_detailed') {
+                showUrduInfo(formatAllUdhaarDetailed());
+                statusMsg.textContent = 'تمام ادھار کی تفصیل تیار ہے';
                 return;
             }
 
@@ -774,21 +833,27 @@ Intent Rules:
                 const cname = (p.customer_name || '').trim();
                 const uKey = cname.toLowerCase();
                 const entry = udhaarLedger[uKey];
-                if (!entry) {
-                    showInfo(`${cname || 'Customer'} ka udhaar: 0 PKR`);
+                if (!entry || (Number(entry.balance) || 0) <= 0) {
+                    showUrduInfo(`${cname || 'اس گاہک'} کے ذمے کوئی ادھار نہیں ہے (0 PKR)۔`);
                 } else {
-                    const recent = (entry.records || []).slice(-3).map(r =>
-                        `  * ${r.date}: ${r.itemsSummary} | Bill ${r.billTotal} | Cash ${r.cashPaid} | Udhaar +${r.udhaarAdded}`
+                    const recent = (entry.records || []).map(r =>
+                        `• وقت: ${r.date}\n  سامان: ${r.itemsSummary}\n  کل بل: ${r.billTotal} PKR | نقد دیا: ${r.cashPaid} PKR | ادھار: ${r.udhaarAdded} PKR`
                     ).join('\n');
-                    showInfo(`${entry.name} Ka Baqi Udhaar: ${entry.balance} PKR` + (recent ? `\nDetails:\n${recent}` : ''));
+                    showUrduInfo(`${entry.name} کا کل باقی ادھار: ${entry.balance} PKR` + (recent ? `\nمکمل تفصیل:\n${recent}` : ''));
                 }
-                statusMsg.textContent = 'Udhaar detail tayar';
+                statusMsg.textContent = 'ادھار کی تفصیل تیار ہے';
                 return;
             }
 
             if (p.intent === 'sale_report') {
-                showInfo(formatSaleReport(p.sale_scope || 'all'));
-                statusMsg.textContent = 'Sale report tayar';
+                showUrduInfo(formatSaleReport(p.sale_scope || 'all'));
+                statusMsg.textContent = 'سیل رپورٹ تیار ہے';
+                return;
+            }
+
+            if (p.intent === 'all_bills_detailed') {
+                showUrduInfo(formatAllBillsDetailed(p.sale_scope || 'today'));
+                statusMsg.textContent = 'تمام بلوں کی تفصیل تیار ہے';
                 return;
             }
 
@@ -797,19 +862,131 @@ Intent Rules:
                 const profitTotal = savedBills
                     .filter(b => b.dateKey === todayKey)
                     .reduce((s, b) => s + (Number(b.profit) || 0), 0);
-                showInfo(`Aaj ka munafa: ${profitTotal} PKR`);
-                statusMsg.textContent = 'Munafa hisab tayar';
+                showUrduInfo(`آج کا کل منافع: ${profitTotal} PKR`);
+                statusMsg.textContent = 'منافع کا حساب تیار ہے';
                 return;
             }
 
             if (p.intent === 'get_last_bill') {
                 if (savedBills.length === 0) {
-                    showInfo('Koi purana save kiya hua bill nahi mila.');
+                    showUrduInfo('کوئی پرانا محفوظ کیا ہوا بل نہیں ملا۔');
                 } else {
                     const last = savedBills[savedBills.length - 1];
-                    showInfo('Pichla Save Bill:\n' + last.receiptText);
+                    showUrduInfo('آخری محفوظ بل:\n' + last.receiptText);
                 }
-                statusMsg.textContent = 'Purana bill mil gaya';
+                statusMsg.textContent = 'پرانا بل مل گیا';
+                return;
+            }
+
+            if (p.intent === 'get_customer_bill') {
+                const targetCust = (p.customer_name || '').trim().toLowerCase();
+                if (!targetCust) {
+                    showUrduAlert('کسٹمر کا نام واضح نہیں ہوا، براہ کرم نام لے کر دوبارہ بولیں۔');
+                    return;
+                }
+                const matches = savedBills.filter(b => (b.customerName || '').toLowerCase().includes(targetCust));
+                if (matches.length === 0) {
+                    showUrduInfo(`${p.customer_name} کے نام سے کوئی محفوظ بل نہیں ملا۔`);
+                } else {
+                    const formatted = matches.map((b, idx) => `بل #${idx + 1}:\n${b.receiptText}`).join('\n\n');
+                    showUrduInfo(`${p.customer_name} کے محفوظ بل:\n\n${formatted}`);
+                }
+                statusMsg.textContent = 'کسٹمر کا بل مل گیا';
+                return;
+            }
+
+            if (p.intent === 'saved_bill_modify' && p.modify_action) {
+                const act = p.modify_action;
+                const targetCust = (act.customer_name || p.customer_name || '').trim().toLowerCase();
+                const targetItem = (act.item_name || '').trim().toLowerCase();
+                const qtyRemove = Number(act.qty_to_remove) || 0;
+
+                if (!targetCust || !targetItem || qtyRemove <= 0) {
+                    showUrduAlert('واپسی یا تبدیلی کے لیے کسٹمر کا نام، آئٹم اور مقدار واضح نہیں ہوئی۔');
+                    return;
+                }
+
+                // Find latest saved bill of this customer containing the item
+                let billIdx = -1;
+                for (let i = savedBills.length - 1; i >= 0; i--) {
+                    const b = savedBills[i];
+                    if ((b.customerName || '').toLowerCase().includes(targetCust)) {
+                        const hasItem = (b.items || []).some(it => (it.name || '').toLowerCase().includes(targetItem));
+                        if (hasItem) {
+                            billIdx = i;
+                            break;
+                        }
+                    }
+                }
+
+                if (billIdx === -1) {
+                    showUrduAlert(`${act.customer_name} کے محفوظ بل میں ${act.item_name} نہیں ملا۔`);
+                    return;
+                }
+
+                const bill = savedBills[billIdx];
+                const itemIdx = bill.items.findIndex(it => (it.name || '').toLowerCase().includes(targetItem));
+                const it = bill.items[itemIdx];
+                const actualRemoved = Math.min(Number(it.qty) || 0, qtyRemove);
+                const refundedAmount = Math.round(actualRemoved * (Number(it.rate) || 0));
+
+                it.qty = Number(((Number(it.qty) || 0) - actualRemoved).toFixed(3));
+                it.total = Math.round(it.qty * (Number(it.rate) || 0));
+                it.qtyDisplay = `${it.qty} ${it.unit || 'kg'}`;
+
+                if (it.qty <= 0) {
+                    bill.items.splice(itemIdx, 1);
+                }
+
+                bill.total = bill.items.reduce((s, x) => s + (Number(x.total) || 0), 0);
+                if (Number(bill.udhaar) > 0) {
+                    const udhaarReduction = Math.min(Number(bill.udhaar), refundedAmount);
+                    bill.udhaar = Number(bill.udhaar) - udhaarReduction;
+                    const uKey = (bill.customerName || '').toLowerCase();
+                    if (udhaarLedger[uKey]) {
+                        udhaarLedger[uKey].balance = Math.max(0, Number(udhaarLedger[uKey].balance || 0) - udhaarReduction);
+                    }
+                }
+
+                bill.receiptText = buildBackendReceiptText(bill, bill.date);
+                savedBills[billIdx] = bill;
+
+                // Return item stock back to Godam if tracked
+                const gKey = findGodamKey(it.name);
+                if (godam[gKey]) {
+                    godam[gKey].stock = Number(((Number(godam[gKey].stock) || 0) + actualRemoved).toFixed(3));
+                }
+
+                persistState();
+                showUrduInfo(`${bill.customerName} کے بل سے ${actualRemoved} ${it.unit || 'kg'} ${it.name} واپسی/کینسل کر دیا گیا ہے، کل سیل اور بل اپڈیٹ ہو گئے ہیں۔`);
+                statusMsg.textContent = 'محفوظ بل اپڈیٹ ہو گیا';
+                return;
+            }
+
+            if (p.intent === 'bill_cancel_item' && p.modify_action) {
+                const targetItem = (p.modify_action.item_name || '').trim().toLowerCase();
+                const qtyRemove = Number(p.modify_action.qty_to_remove) || 0;
+                const idx = currentBill.items.findIndex(it => (it.name || '').toLowerCase().includes(targetItem));
+                if (idx === -1) {
+                    showUrduAlert(`موجودہ بل میں ${p.modify_action.item_name} شامل نہیں ہے۔`);
+                    return;
+                }
+                const it = currentBill.items[idx];
+                const removeAmt = qtyRemove > 0 ? Math.min(it.qty, qtyRemove) : it.qty;
+                it.qty = Number((it.qty - removeAmt).toFixed(3));
+                it.total = Math.round(it.qty * it.rate);
+                it.qtyDisplay = `${it.qty} ${it.unit}`;
+                if (it.qty <= 0) {
+                    currentBill.items.splice(idx, 1);
+                }
+                const gKey = findGodamKey(it.name);
+                if (godam[gKey]) {
+                    godam[gKey].stock = Number(((Number(godam[gKey].stock) || 0) + removeAmt).toFixed(3));
+                }
+                persistState();
+                renderBillSummary();
+                showUrduInfo(`موجودہ بل سے ${it.name} کینسل/کم کر دیا گیا ہے۔`);
+                statusMsg.textContent = 'بل اپڈیٹ ہو گیا';
                 return;
             }
 
@@ -831,8 +1008,8 @@ Intent Rules:
             const incomingItems = Array.isArray(p.bill_items) ? p.bill_items : [];
 
             if (incomingItems.length === 0) {
-                showAlert('Bill ki detail saaf nahi aayi, dobara bolein.');
-                statusMsg.textContent = 'Dobara bolein';
+                showUrduAlert('بل کی تفصیل صاف نہیں آئی، براہ کرم دوبارہ بولیں۔');
+                statusMsg.textContent = 'دوبارہ بولیں';
                 return;
             }
 
@@ -850,10 +1027,10 @@ Intent Rules:
                 const qtyDisplay = item.qty_display || `${qty} ${unit}`;
 
                 if (qty <= 0) {
-                    alerts.push(`${item.name} ki quantity wazeh nahi hai.`);
+                    alerts.push(`${item.name} کی مقدار واضح نہیں بتائی گئی۔`);
                 }
                 if (!rate || rate <= 0) {
-                    alerts.push(`${item.name} ka rate batayein.`);
+                    alerts.push(`${item.name} کا ریٹ نہیں بتایا گیا، براہ کرم ریٹ بتائیں۔`);
                 }
 
                 const safeRate = rate && rate > 0 ? rate : 0;
@@ -865,7 +1042,7 @@ Intent Rules:
                     if (safeRate > 0 && !gItem.rate) gItem.rate = safeRate;
                     godam[gKey] = gItem;
                     if (gItem.stock <= 2) {
-                        alerts.push(`${gItem.name || gKey} godam mein sirf ${gItem.stock} ${gItem.unit || unit} bacha hai.`);
+                        alerts.push(`${gItem.name || gKey} گودام میں صرف ${gItem.stock} ${gItem.unit || unit} باقی رہ گیا ہے۔`);
                     }
                 }
 
@@ -889,9 +1066,9 @@ Intent Rules:
             renderBillSummary();
 
             if (alerts.length > 0) {
-                showAlert(alerts.join(' | '));
+                showUrduAlert([...new Set(alerts)].join('\n'));
             }
-            statusMsg.textContent = 'Bill update ho gaya';
+            statusMsg.textContent = 'بل اپڈیٹ ہو گیا';
         }
 
         newItemBtn.addEventListener('click', () => {
@@ -906,16 +1083,16 @@ Intent Rules:
             hideAlert();
             hideInfo();
             renderBillSummary();
-            statusMsg.textContent = 'Naya bill shuru';
+            statusMsg.textContent = 'نیا بل شروع ہو گیا';
         });
 
         btPrintBtn.addEventListener('click', async () => {
             if (currentBill.items.length === 0) {
-                showAlert('Print karne ke liye pehle bill banayein.');
+                showUrduAlert('پرنٹ کرنے کے لیے پہلے بل بنائیں۔');
                 return;
             }
             if (!navigator.bluetooth) {
-                showAlert('Bluetooth printer connect karein.');
+                showUrduAlert('پرنٹر کنیکٹ کریں (اس براؤزر میں بلوٹوتھ دستیاب نہیں ہے)۔');
                 return;
             }
             try {
@@ -931,15 +1108,15 @@ Intent Rules:
                 const receiptText = buildBackendReceiptText();
                 const encoder = new TextEncoder();
                 await btCharacteristic.writeValue(encoder.encode(receiptText + '\n\n\n'));
-                statusMsg.textContent = 'Parchi print ho gayi';
+                statusMsg.textContent = 'پرچی پرنٹ ہو گئی';
             } catch (err) {
-                showAlert('Printer connect karein: ' + err.message);
+                showUrduAlert('پرنٹر کنیکٹ کریں: ' + err.message);
             }
         });
 
         whatsappBtn.addEventListener('click', () => {
             if (currentBill.items.length === 0) {
-                showAlert('Share karne ke liye pehle bill banayein.');
+                showUrduAlert('واٹس ایپ پر بھیجنے کے لیے پہلے بل بنائیں۔');
                 return;
             }
             const receiptText = buildBackendReceiptText();
@@ -952,7 +1129,7 @@ Intent Rules:
 
         saveBtn.addEventListener('click', () => {
             if (currentBill.items.length === 0) {
-                showAlert('Save karne ke liye pehle bill banayein.');
+                showUrduAlert('محفوظ کرنے کے لیے پہلے بل بنائیں۔');
                 return;
             }
             const total = currentBill.items.reduce((s, i) => s + i.total, 0);
@@ -993,7 +1170,8 @@ Intent Rules:
             });
 
             persistState();
-            statusMsg.textContent = 'Bill save ho gaya';
+            showUrduInfo('بل محفوظ ہو گیا ہے۔');
+            statusMsg.textContent = 'بل محفوظ ہو گیا';
         });
 
         renderBillSummary();
