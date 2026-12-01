@@ -224,14 +224,14 @@
         }
 
         .item-col-name {
-            flex: 1.3;
+            flex: 1.2;
             color: #FFFFFF;
             font-weight: 600;
             text-align: left;
         }
 
         .item-col-qty {
-            flex: 1;
+            flex: 1.4;
             color: #BBBBBB;
             text-align: center;
             font-size: 12px;
@@ -373,13 +373,12 @@
         const saveBtn = document.getElementById('saveBtn');
 
         const STORAGE_KEYS = {
-            SHOP_NAME: 'tradeos_shop_name_v7',
-            INVENTORY: 'tradeos_inventory_v7',
-            UDHAAR: 'tradeos_udhaar_v7',
-            BILLS: 'tradeos_bills_v7'
+            SHOP_NAME: 'tradeos_shop_name_v8',
+            INVENTORY: 'tradeos_inventory_v8',
+            UDHAAR: 'tradeos_udhaar_v8',
+            BILLS: 'tradeos_bills_v8'
         };
 
-        // Known brand items normalization so Lux soap stays "Lux soap" and Lifebuoy stays "Lifebuoy"
         const BRAND_CATALOG = [
             { match: ['lux', 'lux soap', 'لکس', 'لکس صابن'], canonical: 'Lux soap', brand: 'Lux' },
             { match: ['lifebuoy', 'life buoy', 'لائف بوائے', 'لائف بوائے صابن'], canonical: 'Lifebuoy', brand: 'Lifebuoy' },
@@ -419,6 +418,17 @@
             return '';
         }
 
+        // Glues unit and quantity together with no space: e.g. "kg5", "pcs2"
+        function formatGluedUnitQty(item) {
+            const unit = String(item.unit || 'kg').trim();
+            const qtyVal = Number(item.qty);
+            if (!Number.isNaN(qtyVal) && qtyVal > 0) {
+                return `${unit}${qtyVal}`;
+            }
+            const rawDisp = String(item.qtyDisplay || '').trim().replace(/\s+/g, '');
+            return rawDisp || `${unit}0`;
+        }
+
         let shopName = localStorage.getItem(STORAGE_KEYS.SHOP_NAME) || '';
         let godam = JSON.parse(localStorage.getItem(STORAGE_KEYS.INVENTORY) || '{}');
         let udhaarLedger = JSON.parse(localStorage.getItem(STORAGE_KEYS.UDHAAR) || '{}');
@@ -432,7 +442,6 @@
             udhaar: 0
         };
 
-        // Stores latest printable receipt/report/udhaar/godam/customer-bill text
         let activePrintableText = '';
 
         let mediaRecorder = null;
@@ -508,7 +517,7 @@
             return ' '.repeat(leftPad) + clean;
         }
 
-        // Item Name -> Quantity -> Rate -> Total
+        // Order: Item Name -> Glued Unit+Qty (e.g. kg5) -> Rate -> Total
         function buildBackendReceiptText(billObj = currentBill, timestampOverride = null) {
             const width = 34;
             const dashLine = '-'.repeat(width);
@@ -529,7 +538,8 @@
                 const displayName = item.brand && !item.name.toLowerCase().includes(item.brand.toLowerCase())
                     ? `${item.brand} ${item.name}`
                     : item.name;
-                lines.push(`${index + 1}. ${displayName} | ${item.qtyDisplay} | Rate: ${item.rate} | Total: ${item.total}`);
+                const gluedQty = formatGluedUnitQty(item);
+                lines.push(`${index + 1}. ${displayName} | ${gluedQty} | Rate: ${item.rate} | Total: ${item.total}`);
             });
 
             lines.push(dashLine);
@@ -593,13 +603,16 @@
                     </div>
                 `;
             } else {
-                itemsContainer.innerHTML = currentBill.items.map(item => `
-                    <div class="item-line-row">
-                        <span class="item-col-name">${item.name}</span>
-                        <span class="item-col-qty">${item.qtyDisplay} x ${item.rate}</span>
-                        <span class="item-col-price">${item.total} PKR</span>
-                    </div>
-                `).join('');
+                itemsContainer.innerHTML = currentBill.items.map((item, idx) => {
+                    const gluedQty = formatGluedUnitQty(item);
+                    return `
+                        <div class="item-line-row">
+                            <span class="item-col-name">${idx + 1}. ${item.name}</span>
+                            <span class="item-col-qty">${gluedQty} | Rate: ${item.rate}</span>
+                            <span class="item-col-price">Total: ${item.total}</span>
+                        </div>
+                    `;
+                }).join('');
             }
 
             const total = currentBill.items.reduce((sum, item) => sum + (Number(item.total) || 0), 0);
@@ -833,7 +846,7 @@ STRICT RULES:
                         itemMap[k].amount += Number(it.total) || 0;
                     });
                 });
-                const lines = Object.values(itemMap).map(x => `• ${x.name}: ${x.qty} ${x.unit} — ${x.amount} PKR`);
+                const lines = Object.values(itemMap).map(x => `• ${x.name}: ${x.unit}${x.qty} — ${x.amount} PKR`);
                 return `آج کی کمائی: ${todayTotal} PKR (بل: ${todayBills.length})\nبکی ہوئی اشیاء:\n` + lines.join('\n');
             }
 
@@ -864,7 +877,7 @@ STRICT RULES:
                 const dObj = byDate[dk];
                 const label = dk === todayKey ? `${dk} (آج)` : dk;
                 const itemStr = Object.values(dObj.items)
-                    .map(x => `  * ${x.name}: ${x.qty} ${x.unit} (${x.amount} PKR)`)
+                    .map(x => `  * ${x.name}: ${x.unit}${x.qty} (${x.amount} PKR)`)
                     .join('\n');
                 return `تاریخ: ${label} — کمائی: ${dObj.total} PKR (${dObj.count} بل)\n${itemStr}`;
             });
@@ -881,7 +894,7 @@ STRICT RULES:
             const blocks = savedBills.map((b, idx) => {
                 const cust = b.customerName || 'عام گاہک';
                 const itemsStr = (b.items || [])
-                    .map(i => `  - ${i.name}: ${i.qtyDisplay} × ${i.rate} = ${i.total} PKR`)
+                    .map(i => `  - ${i.name} | ${formatGluedUnitQty(i)} | Rate: ${i.rate} | Total: ${i.total}`)
                     .join('\n');
                 return `بل #${idx + 1} | کسٹمر: ${cust}\nوقت: ${b.date}\n${itemsStr}\nٹوٹل قیمت: ${b.total} PKR | ادھار: ${b.udhaar || 0} PKR`;
             });
@@ -921,7 +934,8 @@ STRICT RULES:
             const listText = keys.map((k, idx) => {
                 const item = godam[k];
                 const label = item.name || k;
-                return `${idx + 1}. ${label} | مقدار: ${item.stock} ${item.unit || 'pcs'} | ریٹ: ${item.rate || 0} PKR`;
+                const u = item.unit || 'pcs';
+                return `${idx + 1}. ${label} | ${u}${item.stock} | ریٹ: ${item.rate || 0} PKR`;
             }).join('\n');
             return 'موجودہ گودام کا سامان:\n' + listText;
         }
@@ -1030,7 +1044,7 @@ STRICT RULES:
                     if (u.rate && Number(u.rate) > 0) existing.rate = Number(u.rate);
                     if (u.cost_rate && Number(u.cost_rate) > 0) existing.costRate = Number(u.cost_rate);
                     godam[key] = existing;
-                    msgs.push(`${existing.name}: ${existing.stock} ${existing.unit}${existing.rate ? ` (ریٹ: ${existing.rate} PKR)` : ''}`);
+                    msgs.push(`${existing.name}: ${existing.unit}${existing.stock}${existing.rate ? ` (ریٹ: ${existing.rate} PKR)` : ''}`);
                 });
                 persistState();
                 showUrduInfo('گودام اپڈیٹ ہو گیا:\n' + msgs.join('\n'), formatGodamDetailed());
@@ -1049,7 +1063,8 @@ STRICT RULES:
                 const key = findGodamKey(p.search_item || '');
                 const found = key ? godam[key] : null;
                 if (found) {
-                    const msg = `${found.name}: گودام میں ${found.stock} ${found.unit || 'pcs'} موجود ہے (ریٹ: ${found.rate || 0} PKR)۔`;
+                    const u = found.unit || 'pcs';
+                    const msg = `${found.name}: گودام میں ${u}${found.stock} موجود ہے (ریٹ: ${found.rate || 0} PKR)۔`;
                     showUrduInfo(msg, msg);
                 } else {
                     showUrduAlert(`${p.search_item || 'یہ چیز'} میرے گودام میں موجود نہیں ہے۔`);
@@ -1173,7 +1188,8 @@ STRICT RULES:
 
                 it.qty = Number(((Number(it.qty) || 0) - actualRemoved).toFixed(3));
                 it.total = Math.round(it.qty * (Number(it.rate) || 0));
-                it.qtyDisplay = `${it.qty} ${it.unit || 'pcs'}`;
+                const u = it.unit || 'pcs';
+                it.qtyDisplay = `${u}${it.qty}`;
 
                 if (it.qty <= 0) {
                     bill.items.splice(itemIdx, 1);
@@ -1199,7 +1215,7 @@ STRICT RULES:
 
                 persistState();
                 infoBanner.style.display = 'block';
-                infoBanner.textContent = `${bill.customerName} کے بل سے ${actualRemoved} ${it.unit || 'pcs'} ${it.name} واپس کر دیا گیا ہے اور حساب اپڈیٹ ہو گیا ہے۔`;
+                infoBanner.textContent = `${bill.customerName} کے بل سے ${u}${actualRemoved} ${it.name} واپس کر دیا گیا ہے اور حساب اپڈیٹ ہو گیا ہے۔`;
                 setPrintableAndLog(bill.receiptText);
                 statusMsg.textContent = 'بل اپڈیٹ ہو گیا';
                 return;
@@ -1217,7 +1233,7 @@ STRICT RULES:
                 const removeAmt = qtyRemove > 0 ? Math.min(it.qty, qtyRemove) : it.qty;
                 it.qty = Number((it.qty - removeAmt).toFixed(3));
                 it.total = Math.round(it.qty * it.rate);
-                it.qtyDisplay = `${it.qty} ${it.unit}`;
+                it.qtyDisplay = `${it.unit}${it.qty}`;
                 if (it.qty <= 0) {
                     currentBill.items.splice(idx, 1);
                 }
@@ -1265,7 +1281,7 @@ STRICT RULES:
                 }
 
                 let finalQty = spokenQty;
-                let finalQtyDisplay = item.qty_display || `${finalQty} ${unit}`;
+                let finalQtyDisplay = `${unit}${finalQty}`;
 
                 if (gItem) {
                     const alreadyInCurrentBill = currentBill.items
@@ -1274,9 +1290,9 @@ STRICT RULES:
                     const availableStock = Math.max(0, Number(((Number(gItem.stock) || 0) - alreadyInCurrentBill).toFixed(3)));
 
                     if (spokenQty > availableStock) {
-                        alerts.push(`گودام میں صرف ${availableStock} ${gItem.unit || unit} ${gItem.name} موجود ہے، اس لیے صرف ${availableStock} ${gItem.unit || unit} کا حساب لگایا گیا ہے۔`);
+                        alerts.push(`گودام میں صرف ${gItem.unit || unit}${availableStock} ${gItem.name} موجود ہے، اس لیے صرف ${gItem.unit || unit}${availableStock} کا حساب لگایا گیا ہے۔`);
                         finalQty = availableStock;
-                        finalQtyDisplay = `${finalQty} ${gItem.unit || unit}`;
+                        finalQtyDisplay = `${gItem.unit || unit}${finalQty}`;
                     }
                 }
 
@@ -1416,7 +1432,7 @@ STRICT RULES:
                 udhaarLedger[uKey].balance = Number(udhaarLedger[uKey].balance || 0) + Number(currentBill.udhaar);
                 udhaarLedger[uKey].records.push({
                     date: now.toLocaleString('en-PK'),
-                    itemsSummary: currentBill.items.map(i => `${i.name} (${i.qtyDisplay})`).join(', '),
+                    itemsSummary: currentBill.items.map(i => `${i.name} (${formatGluedUnitQty(i)})`).join(', '),
                     billTotal: total,
                     cashPaid: Number(currentBill.cashPaid) || 0,
                     udhaarAdded: Number(currentBill.udhaar)
