@@ -373,10 +373,10 @@
         const saveBtn = document.getElementById('saveBtn');
 
         const STORAGE_KEYS = {
-            SHOP_NAME: 'tradeos_shop_name_v5',
-            INVENTORY: 'tradeos_inventory_v5',
-            UDHAAR: 'tradeos_udhaar_v5',
-            BILLS: 'tradeos_bills_v5'
+            SHOP_NAME: 'tradeos_shop_name_v6',
+            INVENTORY: 'tradeos_inventory_v6',
+            UDHAAR: 'tradeos_udhaar_v6',
+            BILLS: 'tradeos_bills_v6'
         };
 
         let shopName = localStorage.getItem(STORAGE_KEYS.SHOP_NAME) || '';
@@ -391,6 +391,9 @@
             cashPaid: 0,
             udhaar: 0
         };
+
+        // Stores the latest fetched report/bill/udhaar/godam text so BT Print or WhatsApp can print/share it
+        let activePrintableText = '';
 
         let mediaRecorder = null;
         let audioChunks = [];
@@ -430,9 +433,12 @@
             alertBanner.textContent = '';
         }
 
-        function showUrduInfo(msg) {
+        function showUrduInfo(msg, setPrintable = true) {
             infoBanner.style.display = 'block';
             infoBanner.textContent = msg;
+            if (setPrintable) {
+                activePrintableText = formatReportForPrint(msg);
+            }
         }
 
         function hideInfo() {
@@ -455,8 +461,7 @@
             return ' '.repeat(leftPad) + clean;
         }
 
-        // Backend Receipt Format:
-        // Centered Shop Name -> Line -> Customer Name -> Line -> Items -> Total -> Udhaar -> Line -> Long Line -> Centered TradeOS -> Date/Time
+        // Order: Item Name -> Quantity -> Rate -> Total
         function buildBackendReceiptText(billObj = currentBill, timestampOverride = null) {
             const width = 34;
             const dashLine = '-'.repeat(width);
@@ -488,6 +493,37 @@
             lines.push(dt);
 
             return lines.join('\n');
+        }
+
+        function formatReportForPrint(bodyText) {
+            const width = 34;
+            const dashLine = '-'.repeat(width);
+            const longLine = '='.repeat(width);
+            const dt = new Date().toLocaleString('en-PK');
+            const lines = [];
+
+            if (shopName) {
+                lines.push(centerLine(shopName, width));
+                lines.push(dashLine);
+            }
+
+            lines.push(bodyText);
+            lines.push(dashLine);
+            lines.push(longLine);
+            lines.push(centerLine('TradeOS', width));
+            lines.push(dt);
+
+            return lines.join('\n');
+        }
+
+        function getActivePrintContent() {
+            if (currentBill.items && currentBill.items.length > 0) {
+                return buildBackendReceiptText();
+            }
+            if (activePrintableText && activePrintableText.trim().length > 0) {
+                return activePrintableText;
+            }
+            return '';
         }
 
         function renderBillSummary() {
@@ -620,7 +656,7 @@
 
             const systemPrompt = `You are TradeOS AI assistant for a Pakistani retail shop.
 CRITICAL URDU SCRIPT RULE:
-- Write ALL text in "missing_alerts", item names in "bill_items" and "godam_updates", and customer names in clean URDU SCRIPT (اُردو) whenever possible (e.g., "چینی", "گھی", "آٹا", "چاول", "کوکنگ آئل", "آلو", "احمد", "قربان"). Never output Hindi Devanagari or mixed Roman Urdu inside Urdu fields.
+- Write ALL text in "missing_alerts", item names in "bill_items" and "godam_updates", and customer names in clean URDU SCRIPT (اُردو) whenever possible. Never output Hindi Devanagari or mixed Roman Urdu inside Urdu fields.
 
 Stored memory: ${JSON.stringify(memorySnapshot)}
 
@@ -655,10 +691,10 @@ Return ONLY valid JSON:
 }
 
 STRICT RULES:
-1. If user says a customer paid part of their udhaar or sets remaining udhaar (e.g., "احمد نے 400 روپے ادھار دینے تھے، اس نے 200 روپے دے دیے ہیں اور 200 روپے ادھار باقی کر دو" or "احمد نے 200 روپے ادھار واپس کر دیے"), use intent="udhaar_payment_edit" and fill udhaar_edit.
+1. If user says a customer paid part of their udhaar or sets remaining udhaar, use intent="udhaar_payment_edit".
 2. Use "godam_update" ONLY when user explicitly mentions گودام / اسٹاک / stock / store or asks to delete/zero an item in godam.
 3. "140 کلو چینی کر دو" or "16 کلو آلو کر دو" without گودام/اسٹاک -> "bill_add".
-4. "قربان" or "میری دکان کا نام ... ہے" -> "set_shop_name".
+4. "میری دکان کا نام ... ہے" -> "set_shop_name".
 5. "موجودہ گودام میں جتنا بھی سامان ہے وہ سب بھیجو" -> "godam_list".
 6. "جتنے بھی بندوں کا ادھار ہے وہ بھیجو" -> "all_udhaar_detailed".
 7. "آج کی کمائی / ٹوٹل سیل" -> "sale_report" (sale_scope="today"), "ساری کمائی" -> "sale_report" (sale_scope="all").
@@ -854,16 +890,18 @@ STRICT RULES:
 
             if (p.intent === 'delete_all_bills') {
                 savedBills = [];
+                activePrintableText = '';
                 persistState();
-                showUrduInfo('تمام محفوظ بل حذف کر دیے گئے ہیں۔');
+                showUrduInfo('تمام محفوظ بل حذف کر دیے گئے ہیں۔', false);
                 statusMsg.textContent = 'تمام بل حذف ہو گئے';
                 return;
             }
 
             if (p.intent === 'delete_all_udhaar') {
                 udhaarLedger = {};
+                activePrintableText = '';
                 persistState();
-                showUrduInfo('تمام ادھار کا ریکارڈ حذف کر دیا گیا ہے۔');
+                showUrduInfo('تمام ادھار کا ریکارڈ حذف کر دیا گیا ہے۔', false);
                 statusMsg.textContent = 'تمام ادھار حذف ہو گیا';
                 return;
             }
@@ -871,7 +909,7 @@ STRICT RULES:
             if (p.intent === 'set_shop_name' && p.shop_name) {
                 shopName = p.shop_name.trim();
                 persistState();
-                showUrduInfo(`دکان کا نام محفوظ ہو گیا ہے: ${shopName}`);
+                showUrduInfo(`دکان کا نام محفوظ ہو گیا ہے: ${shopName}`, false);
                 statusMsg.textContent = 'دکان کا نام محفوظ ہو گیا';
                 return;
             }
@@ -908,7 +946,7 @@ STRICT RULES:
                     msgs.push(`${existing.name}: ${existing.stock} ${existing.unit}${existing.rate ? ` (ریٹ: ${existing.rate} PKR)` : ''}`);
                 });
                 persistState();
-                showUrduInfo('گودام اپڈیٹ ہو گیا:\n' + msgs.join('\n'));
+                showUrduInfo('گودام اپڈیٹ ہو گیا:\n' + msgs.join('\n'), false);
                 statusMsg.textContent = 'گودام اپڈیٹ ہو گیا';
                 return;
             }
@@ -983,10 +1021,12 @@ STRICT RULES:
 
             if (p.intent === 'get_last_bill') {
                 if (savedBills.length === 0) {
-                    showUrduInfo('کوئی پرانا محفوظ بل نہیں ملا۔');
+                    showUrduInfo('کوئی پرانا محفوظ بل نہیں ملا۔', false);
                 } else {
                     const last = savedBills[savedBills.length - 1];
-                    showUrduInfo('آخری محفوظ بل:\n' + last.receiptText);
+                    infoBanner.style.display = 'block';
+                    infoBanner.textContent = 'آخری محفوظ بل:\n' + last.receiptText;
+                    activePrintableText = last.receiptText;
                 }
                 statusMsg.textContent = 'پرانا بل مل گیا';
                 return;
@@ -1000,10 +1040,12 @@ STRICT RULES:
                 }
                 const matches = savedBills.filter(b => (b.customerName || '').toLowerCase().includes(targetCust));
                 if (matches.length === 0) {
-                    showUrduInfo(`${p.customer_name} کے نام سے کوئی محفوظ بل نہیں ملا۔`);
+                    showUrduInfo(`${p.customer_name} کے نام سے کوئی محفوظ بل نہیں ملا۔`, false);
                 } else {
                     const formatted = matches.map((b, idx) => `بل #${idx + 1}:\n${b.receiptText}`).join('\n\n');
-                    showUrduInfo(`${p.customer_name} کے بل:\n\n${formatted}`);
+                    infoBanner.style.display = 'block';
+                    infoBanner.textContent = `${p.customer_name} کے بل:\n\n${formatted}`;
+                    activePrintableText = formatted;
                 }
                 statusMsg.textContent = 'کسٹمر کا بل مل گیا';
                 return;
@@ -1070,7 +1112,9 @@ STRICT RULES:
                 }
 
                 persistState();
-                showUrduInfo(`${bill.customerName} کے بل سے ${actualRemoved} ${it.unit || 'kg'} ${it.name} واپس کر دیا گیا ہے اور حساب اپڈیٹ ہو گیا ہے۔`);
+                infoBanner.style.display = 'block';
+                infoBanner.textContent = `${bill.customerName} کے بل سے ${actualRemoved} ${it.unit || 'kg'} ${it.name} واپس کر دیا گیا ہے اور حساب اپڈیٹ ہو گیا ہے۔`;
+                activePrintableText = bill.receiptText;
                 statusMsg.textContent = 'بل اپڈیٹ ہو گیا';
                 return;
             }
@@ -1092,7 +1136,7 @@ STRICT RULES:
                     currentBill.items.splice(idx, 1);
                 }
                 renderBillSummary();
-                showUrduInfo(`موجودہ بل سے ${it.name} کینسل کر دیا گیا ہے۔`);
+                showUrduInfo(`موجودہ بل سے ${it.name} کینسل کر دیا گیا ہے۔`, false);
                 statusMsg.textContent = 'بل اپڈیٹ ہو گیا';
                 return;
             }
@@ -1207,8 +1251,9 @@ STRICT RULES:
         });
 
         btPrintBtn.addEventListener('click', async () => {
-            if (currentBill.items.length === 0) {
-                showUrduAlert('پرنٹ کرنے کے لیے پہلے بل بنائیں۔');
+            const contentToPrint = getActivePrintContent();
+            if (!contentToPrint) {
+                showUrduAlert('پرنٹ کرنے کے لیے پہلے بل بنائیں یا کوئی ریکارڈ منگوائیں۔');
                 return;
             }
             if (!navigator.bluetooth) {
@@ -1225,9 +1270,8 @@ STRICT RULES:
                     const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
                     btCharacteristic = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
                 }
-                const receiptText = buildBackendReceiptText();
                 const encoder = new TextEncoder();
-                await btCharacteristic.writeValue(encoder.encode(receiptText + '\n\n\n'));
+                await btCharacteristic.writeValue(encoder.encode(contentToPrint + '\n\n\n'));
                 statusMsg.textContent = 'پرچی پرنٹ ہو گئی';
             } catch (err) {
                 showUrduAlert('پرنٹر کنیکٹ کریں: ' + err.message);
@@ -1235,12 +1279,12 @@ STRICT RULES:
         });
 
         whatsappBtn.addEventListener('click', () => {
-            if (currentBill.items.length === 0) {
-                showUrduAlert('واٹس ایپ پر بھیجنے کے لیے پہلے بل بنائیں۔');
+            const contentToShare = getActivePrintContent();
+            if (!contentToShare) {
+                showUrduAlert('واٹس ایپ پر بھیجنے کے لیے پہلے بل بنائیں یا کوئی ریکارڈ منگوائیں۔');
                 return;
             }
-            const receiptText = buildBackendReceiptText();
-            const encoded = encodeURIComponent(receiptText);
+            const encoded = encodeURIComponent(contentToShare);
             const url = currentBill.customerPhone
                 ? `https://wa.me/${currentBill.customerPhone}?text=${encoded}`
                 : `https://wa.me/?text=${encoded}`;
@@ -1270,6 +1314,7 @@ STRICT RULES:
             const now = new Date();
             const dateKey = getDateKey(now);
             const receiptText = buildBackendReceiptText(currentBill, now.toLocaleString('en-PK'));
+            activePrintableText = receiptText;
 
             if (currentBill.customerName && Number(currentBill.udhaar) > 0) {
                 const uKey = findUdhaarKey(currentBill.customerName) || currentBill.customerName.toLowerCase();
@@ -1279,7 +1324,7 @@ STRICT RULES:
                 udhaarLedger[uKey].balance = Number(udhaarLedger[uKey].balance || 0) + Number(currentBill.udhaar);
                 udhaarLedger[uKey].records.push({
                     date: now.toLocaleString('en-PK'),
-                    itemsSummary: currentBill.items.map(i => `${i.qtyDisplay} ${i.name}`).join(', '),
+                    itemsSummary: currentBill.items.map(i => `${i.name} (${i.qtyDisplay})`).join(', '),
                     billTotal: total,
                     cashPaid: Number(currentBill.cashPaid) || 0,
                     udhaarAdded: Number(currentBill.udhaar)
@@ -1298,7 +1343,7 @@ STRICT RULES:
             });
 
             persistState();
-            showUrduInfo('بل محفوظ ہو گیا ہے اور اسٹاک و ریکارڈ اپڈیٹ کر دیا گیا ہے۔');
+            showUrduInfo('بل محفوظ ہو گیا ہے اور اسٹاک و ریکارڈ اپڈیٹ کر دیا گیا ہے۔', false);
             statusMsg.textContent = 'بل محفوظ ہو گیا';
         });
 
