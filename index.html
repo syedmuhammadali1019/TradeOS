@@ -114,8 +114,16 @@
 
         .status-msg {
             color: #888888;
-            font-size: 12px;
+            font-size: 13px;
             margin-top: 10px;
+            direction: rtl;
+        }
+
+        .urdu-box {
+            direction: rtl;
+            text-align: right;
+            font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", Tahoma, sans-serif;
+            line-height: 1.8;
         }
 
         .alert-banner {
@@ -125,8 +133,7 @@
             color: #FF9B9B;
             border-radius: 12px;
             padding: 10px 14px;
-            font-size: 12px;
-            line-height: 1.5;
+            font-size: 13px;
             white-space: pre-line;
         }
 
@@ -137,10 +144,9 @@
             color: #F5DC8A;
             border-radius: 12px;
             padding: 10px 14px;
-            font-size: 12px;
-            line-height: 1.5;
+            font-size: 13px;
             white-space: pre-line;
-            max-height: 250px;
+            max-height: 260px;
             overflow-y: auto;
         }
 
@@ -304,15 +310,15 @@
 
         <div class="action-area">
             <button id="micBtn" class="mic-button">🎙️ Tap to Speak</button>
-            <div id="statusMsg" class="status-msg">Boliye aur hisab kijiye</div>
+            <div id="statusMsg" class="status-msg">بولیے اور حساب کیجیے</div>
         </div>
 
-        <div id="alertBanner" class="alert-banner"></div>
-        <div id="infoBanner" class="info-banner"></div>
+        <div id="alertBanner" class="alert-banner urdu-box"></div>
+        <div id="infoBanner" class="info-banner urdu-box"></div>
 
         <div class="log-area">
-            <textarea id="live-text" rows="2" placeholder="Yahan boli hui baat aayegi ya khud likhein..."></textarea>
-            <button id="buildBillBtn" class="build-bill-btn">⚡ Bill Banayein</button>
+            <textarea id="live-text" rows="2" placeholder="یہاں بولی ہوئی بات آئے گی یا خود لکھیں..."></textarea>
+            <button id="buildBillBtn" class="build-bill-btn">⚡ بل بنائیں</button>
         </div>
 
         <div class="summary-card">
@@ -367,10 +373,10 @@
         const saveBtn = document.getElementById('saveBtn');
 
         const STORAGE_KEYS = {
-            SHOP_NAME: 'tradeos_shop_name_v4',
-            INVENTORY: 'tradeos_inventory_v4',
-            UDHAAR: 'tradeos_udhaar_v4',
-            BILLS: 'tradeos_bills_v4'
+            SHOP_NAME: 'tradeos_shop_name_v5',
+            INVENTORY: 'tradeos_inventory_v5',
+            UDHAAR: 'tradeos_udhaar_v5',
+            BILLS: 'tradeos_bills_v5'
         };
 
         let shopName = localStorage.getItem(STORAGE_KEYS.SHOP_NAME) || '';
@@ -413,9 +419,9 @@
             } catch (e) {}
         }
 
-        function showAlert(msg) {
+        function showUrduAlert(msg) {
             alertBanner.style.display = 'block';
-            alertBanner.textContent = 'Alert: ' + msg;
+            alertBanner.textContent = '⚠️ انتباہ: ' + msg;
             playAlertBeep();
         }
 
@@ -424,7 +430,7 @@
             alertBanner.textContent = '';
         }
 
-        function showInfo(msg) {
+        function showUrduInfo(msg) {
             infoBanner.style.display = 'block';
             infoBanner.textContent = msg;
         }
@@ -441,27 +447,44 @@
             return `${y}-${m}-${d}`;
         }
 
+        function centerLine(text, width = 34) {
+            const clean = String(text || '').trim();
+            if (!clean) return '';
+            if (clean.length >= width) return clean;
+            const leftPad = Math.floor((width - clean.length) / 2);
+            return ' '.repeat(leftPad) + clean;
+        }
+
+        // Backend Receipt Format:
+        // Centered Shop Name -> Line -> Customer Name -> Line -> Items -> Total -> Udhaar -> Line -> Long Line -> Centered TradeOS -> Date/Time
         function buildBackendReceiptText(billObj = currentBill, timestampOverride = null) {
+            const width = 34;
+            const dashLine = '-'.repeat(width);
+            const longLine = '='.repeat(width);
             const total = billObj.items.reduce((sum, item) => sum + (Number(item.total) || 0), 0);
             const dt = timestampOverride || new Date().toLocaleString('en-PK');
             const lines = [];
 
             if (shopName) {
-                lines.push(shopName.toUpperCase());
-                lines.push('---------------------------------');
+                lines.push(centerLine(shopName, width));
+                lines.push(dashLine);
             }
+
+            lines.push(`Customer Name: ${billObj.customerName ? billObj.customerName : ''}`);
+            lines.push(dashLine);
 
             billObj.items.forEach((item, index) => {
                 lines.push(`${index + 1}. ${item.name} | ${item.qtyDisplay} | Rate: ${item.rate} | Total: ${item.total}`);
             });
 
-            lines.push('---------------------------------');
+            lines.push(dashLine);
             lines.push(`Total Price: ${total} PKR`);
             if (Number(billObj.udhaar) > 0) {
                 lines.push(`Udhaar: ${billObj.udhaar} PKR`);
             }
-            lines.push(`Customer Name: ${billObj.customerName ? billObj.customerName : ''}`);
-            lines.push('TradeOS');
+            lines.push(dashLine);
+            lines.push(longLine);
+            lines.push(centerLine('TradeOS', width));
             lines.push(dt);
 
             return lines.join('\n');
@@ -494,16 +517,15 @@
             totalPriceElem.textContent = `${total} PKR`;
         }
 
-        // Manual text submit button ("Bill Banayein")
         buildBillBtn.addEventListener('click', async () => {
             const apiKey = apiKeyInput.value.trim();
             const text = (liveText.value || '').trim();
             if (!apiKey) {
-                showAlert('Pehle OpenAI API Key (sk-...) paste karein.');
+                showUrduAlert('پہلے اوپر OpenAI API Key پیسٹ کریں۔');
                 return;
             }
             if (!text) {
-                showAlert('Pehle text box mein kuch likhein ya bolein.');
+                showUrduAlert('پہلے باکس میں کچھ لکھیں یا بولیں۔');
                 return;
             }
             hideAlert();
@@ -513,7 +535,7 @@
         micBtn.addEventListener('click', async () => {
             const apiKey = apiKeyInput.value.trim();
             if (!apiKey) {
-                showAlert('Pehle OpenAI API Key (sk-...) paste karein.');
+                showUrduAlert('پہلے اوپر OpenAI API Key پیسٹ کریں۔');
                 return;
             }
 
@@ -537,17 +559,17 @@
                     mediaRecorder.start();
                     isRecording = true;
                     micBtn.classList.add('recording');
-                    micBtn.textContent = 'Stop';
-                    statusMsg.textContent = 'Sun raha hoon...';
+                    micBtn.textContent = '⏹️ Stop';
+                    statusMsg.textContent = 'سن رہا ہوں...';
                 } catch (err) {
-                    showAlert('Mic access nahi mila: ' + err.message);
+                    showUrduAlert('مائیک کی اجازت نہیں ملی: ' + err.message);
                 }
             } else {
                 mediaRecorder.stop();
                 isRecording = false;
                 micBtn.classList.remove('recording');
-                micBtn.textContent = 'Tap to Speak';
-                statusMsg.textContent = 'Aawaz samajh raha hoon...';
+                micBtn.textContent = '🎙️ Tap to Speak';
+                statusMsg.textContent = 'آواز سنائی دے رہی ہے، حساب تیار ہو رہا ہے...';
             }
         });
 
@@ -557,7 +579,7 @@
                 fd.append('file', blob, 'speech.webm');
                 fd.append('model', 'whisper-1');
                 fd.append('language', 'ur');
-                fd.append('prompt', 'Dukaan ka hisab, bill, cheeni, ghee, aata, chawal, daal, cooking oil, lux soap, daanedaar patti, pona pao, sawa pao, aadha kilo, godam, udhaar, kamai, delete.');
+                fd.append('prompt', 'دکان کا حساب، بل، چینی، گھی، آٹا، چاول، دال، کوکنگ آئل، آلو، گودام، ادھار، کمائی، واپسی، کینسل۔');
 
                 const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
                     method: 'POST',
@@ -572,20 +594,20 @@
                 liveText.value = spoken;
 
                 if (!spoken || spoken.length < 2) {
-                    showAlert('Aawaz saaf nahi aayi, dobara bolein.');
-                    statusMsg.textContent = 'Dobara bolein';
+                    showUrduAlert('آواز سنائی نہیں آ رہی، براہ کرم دوبارہ بولیں۔');
+                    statusMsg.textContent = 'آواز سنائی نہیں آ رہی';
                     return;
                 }
 
                 await processCommandWithGPT(spoken, apiKey);
             } catch (err) {
-                showAlert(err.message);
-                statusMsg.textContent = 'Error aaya';
+                showUrduAlert('آواز سمجھنے میں خرابی آئی: ' + err.message);
+                statusMsg.textContent = 'خرابی پیش آئی';
             }
         }
 
         async function processCommandWithGPT(text, apiKey) {
-            statusMsg.textContent = 'Hisab tayar ho raha hai...';
+            statusMsg.textContent = 'حساب تیار ہو رہا ہے...';
 
             const memorySnapshot = {
                 shopName,
@@ -597,14 +619,14 @@
             };
 
             const systemPrompt = `You are TradeOS AI assistant for a Pakistani retail shop.
-CRITICAL LANGUAGE RULE:
-- Write ALL text in clean Roman Urdu / English ONLY (never Devanagari/Hindi script).
+CRITICAL URDU SCRIPT RULE:
+- Write ALL text in "missing_alerts", item names in "bill_items" and "godam_updates", and customer names in clean URDU SCRIPT (اُردو) whenever possible (e.g., "چینی", "گھی", "آٹا", "چاول", "کوکنگ آئل", "آلو", "احمد", "قربان"). Never output Hindi Devanagari or mixed Roman Urdu inside Urdu fields.
 
 Stored memory: ${JSON.stringify(memorySnapshot)}
 
 Return ONLY valid JSON:
 {
-  "intent": "bill_add" | "bill_cancel_item" | "saved_bill_modify" | "get_customer_bill" | "set_shop_name" | "godam_update" | "godam_list" | "voice_search" | "check_udhaar" | "all_udhaar_detailed" | "delete_all_udhaar" | "sale_report" | "all_bills_detailed" | "delete_all_bills" | "today_profit" | "get_last_bill",
+  "intent": "bill_add" | "bill_cancel_item" | "saved_bill_modify" | "udhaar_payment_edit" | "get_customer_bill" | "set_shop_name" | "godam_update" | "godam_list" | "voice_search" | "check_udhaar" | "all_udhaar_detailed" | "delete_all_udhaar" | "sale_report" | "all_bills_detailed" | "delete_all_bills" | "today_profit" | "get_last_bill",
   "sale_scope": "all" | "today",
   "shop_name": "string or null",
   "customer_name": "string or null",
@@ -612,6 +634,11 @@ Return ONLY valid JSON:
   "cash_paid": number or null,
   "udhaar_amount": number or null,
   "search_item": "string or null",
+  "udhaar_edit": {
+    "customer_name": "string",
+    "paid_now": number or null,
+    "new_remaining_udhaar": number or null
+  },
   "godam_updates": [
     { "name": "string", "qty": number, "unit": "kg" | "pcs", "rate": number or null, "cost_rate": number or null, "mode": "set" | "add" | "subtract" | "delete" }
   ],
@@ -628,19 +655,14 @@ Return ONLY valid JSON:
 }
 
 STRICT RULES:
-1. Godam vs Bill:
-   - Use "godam_update" ONLY when user mentions godam/stock/store OR explicitly asks to delete/zero an item in godam.
-   - "140 kilo cheeni kar do" or "16 kilo aloo kar do" WITHOUT "godam/stock" -> "bill_add".
-   - "140 kilo cheeni cancel kar do" (without "godam") -> "bill_cancel_item".
-2. Delete all bills ("saare bills delete kar do", "bills khaali kar do") -> "delete_all_bills".
-3. Delete all udhaar ("saara udhaar delete kar do", "udhaar khaali kar do") -> "delete_all_udhaar".
-4. All bills list ("mere jitne bhi bills hain send karo", "aaj ke saare bills detail mein bhejo") -> "all_bills_detailed".
-5. All udhaar list ("sab ka udhaar send karo", "jitne bhi bandon ka udhaar hai wo send karo") -> "all_udhaar_detailed".
-6. Kamai / Sale:
-   - "sirf aaj ki kamai send karo" -> "sale_report" with sale_scope="today".
-   - "saari kamai send karo" / "jitni bhi kamai hui hai send karo" -> "sale_report" with sale_scope="all" (includes past dates with date + today's earning).
-7. Customer bill lookup ("Fatima ka bill send karo") -> "get_customer_bill".
-8. Saved bill return/modify ("Fatima ke bill se aadha kilo cooking oil wapsi/cancel kar do") -> "saved_bill_modify".`;
+1. If user says a customer paid part of their udhaar or sets remaining udhaar (e.g., "احمد نے 400 روپے ادھار دینے تھے، اس نے 200 روپے دے دیے ہیں اور 200 روپے ادھار باقی کر دو" or "احمد نے 200 روپے ادھار واپس کر دیے"), use intent="udhaar_payment_edit" and fill udhaar_edit.
+2. Use "godam_update" ONLY when user explicitly mentions گودام / اسٹاک / stock / store or asks to delete/zero an item in godam.
+3. "140 کلو چینی کر دو" or "16 کلو آلو کر دو" without گودام/اسٹاک -> "bill_add".
+4. "قربان" or "میری دکان کا نام ... ہے" -> "set_shop_name".
+5. "موجودہ گودام میں جتنا بھی سامان ہے وہ سب بھیجو" -> "godam_list".
+6. "جتنے بھی بندوں کا ادھار ہے وہ بھیجو" -> "all_udhaar_detailed".
+7. "آج کی کمائی / ٹوٹل سیل" -> "sale_report" (sale_scope="today"), "ساری کمائی" -> "sale_report" (sale_scope="all").
+8. "آج کے سارے بل / میرے جتنے بھی بل ہیں" -> "all_bills_detailed".`;
 
             try {
                 const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -666,8 +688,8 @@ STRICT RULES:
                 const parsed = JSON.parse(data.choices[0].message.content);
                 handleParsedIntent(parsed);
             } catch (err) {
-                showAlert(err.message);
-                statusMsg.textContent = 'Parsing mein masla aaya';
+                showUrduAlert('حساب سمجھنے میں خرابی آئی: ' + err.message);
+                statusMsg.textContent = 'خرابی پیش آئی';
             }
         }
 
@@ -682,44 +704,56 @@ STRICT RULES:
             return null;
         }
 
+        function findUdhaarKey(name) {
+            const target = (name || '').trim().toLowerCase();
+            if (!target) return null;
+            for (const k of Object.keys(udhaarLedger)) {
+                const kl = k.toLowerCase();
+                const entryName = (udhaarLedger[k].name || '').toLowerCase();
+                if (kl === target || entryName === target || kl.includes(target) || entryName.includes(target)) {
+                    return k;
+                }
+            }
+            return target;
+        }
+
         function formatSaleReport(scope) {
             const todayKey = getDateKey();
             const todayBills = savedBills.filter(b => b.dateKey === todayKey);
 
             if (scope === 'today') {
                 if (todayBills.length === 0) {
-                    return 'Aaj Ki Kamai: 0 PKR\nAaj abhi tak koi bill save nahi hua.';
+                    return 'آج کی کمائی: 0 PKR\nآج ابھی تک کوئی بل محفوظ نہیں ہوا۔';
                 }
                 const todayTotal = todayBills.reduce((s, b) => s + (Number(b.total) || 0), 0);
                 const itemMap = {};
                 todayBills.forEach(b => {
                     (b.items || []).forEach(it => {
-                        const k = it.name || 'Item';
+                        const k = it.name || 'آئٹم';
                         if (!itemMap[k]) itemMap[k] = { name: k, qty: 0, unit: it.unit || 'kg', amount: 0 };
                         itemMap[k].qty = Number((itemMap[k].qty + (Number(it.qty) || 0)).toFixed(3));
                         itemMap[k].amount += Number(it.total) || 0;
                     });
                 });
-                const lines = Object.values(itemMap).map(x => `- ${x.name}: ${x.qty} ${x.unit} (${x.amount} PKR)`);
-                return `Aaj Ki Kamai: ${todayTotal} PKR (Bills: ${todayBills.length})\nBiki Hui Cheezein:\n` + lines.join('\n');
+                const lines = Object.values(itemMap).map(x => `• ${x.name}: ${x.qty} ${x.unit} — ${x.amount} PKR`);
+                return `آج کی کمائی: ${todayTotal} PKR (بل: ${todayBills.length})\nبکی ہوئی اشیاء:\n` + lines.join('\n');
             }
 
-            // scope === 'all': Group by date so every past date shows its date + earning, plus today
             if (savedBills.length === 0) {
-                return 'Saari Kamai: 0 PKR\nKoi purana ya aaj ka save bill maujood nahi hai.';
+                return 'ساری کمائی: 0 PKR\nکوئی بل محفوظ نہیں ملا۔';
             }
 
             const allTotal = savedBills.reduce((s, b) => s + (Number(b.total) || 0), 0);
             const byDate = {};
             savedBills.forEach(b => {
-                const dk = b.dateKey || 'Unknown Date';
+                const dk = b.dateKey || 'نامعلوم تاریخ';
                 if (!byDate[dk]) {
                     byDate[dk] = { dateKey: dk, total: 0, count: 0, items: {} };
                 }
                 byDate[dk].total += Number(b.total) || 0;
                 byDate[dk].count += 1;
                 (b.items || []).forEach(it => {
-                    const n = it.name || 'Item';
+                    const n = it.name || 'آئٹم';
                     if (!byDate[dk].items[n]) {
                         byDate[dk].items[n] = { name: n, qty: 0, unit: it.unit || 'kg', amount: 0 };
                     }
@@ -730,75 +764,115 @@ STRICT RULES:
 
             const dateBlocks = Object.keys(byDate).sort().map(dk => {
                 const dObj = byDate[dk];
-                const label = dk === todayKey ? `${dk} (Aaj)` : dk;
+                const label = dk === todayKey ? `${dk} (آج)` : dk;
                 const itemStr = Object.values(dObj.items)
                     .map(x => `  * ${x.name}: ${x.qty} ${x.unit} (${x.amount} PKR)`)
                     .join('\n');
-                return `Tareekh: ${label} — Kamai: ${dObj.total} PKR (${dObj.count} bills)\n${itemStr}`;
+                return `تاریخ: ${label} — کمائی: ${dObj.total} PKR (${dObj.count} بل)\n${itemStr}`;
             });
 
-            const todayNote = todayBills.length === 0 ? 'Aaj abhi tak koi kamai nahi hui, purani kamaiyon ki tafseel neeche hai:\n\n' : '';
-            return `${todayNote}Kul Kamai (Shuru Se Ab Tak): ${allTotal} PKR\n\n` + dateBlocks.join('\n------------------------\n');
+            const todayNote = todayBills.length === 0 ? 'آج ابھی تک کوئی کمائی نہیں ہوئی، پچھلی کمائیوں کی تفصیل نیچے ہے:\n\n' : '';
+            return `${todayNote}کل کمائی: ${allTotal} PKR\n\n` + dateBlocks.join('\n------------------------\n');
         }
 
         function formatAllBillsDetailed() {
             if (savedBills.length === 0) {
-                return 'Koi save kiya hua bill maujood nahi hai.';
+                return 'کوئی محفوظ بل موجود نہیں ہے۔';
             }
 
             const blocks = savedBills.map((b, idx) => {
-                const cust = b.customerName || 'Walk-in';
+                const cust = b.customerName || 'عام گاہک';
                 const itemsStr = (b.items || [])
-                    .map(i => `  - ${i.name}: ${i.qtyDisplay} x ${i.rate} = ${i.total} PKR`)
+                    .map(i => `  - ${i.name}: ${i.qtyDisplay} × ${i.rate} = ${i.total} PKR`)
                     .join('\n');
-                return `Bill #${idx + 1} | Customer: ${cust}\nWaqt: ${b.date}\n${itemsStr}\nTotal Price: ${b.total} PKR | Udhaar: ${b.udhaar || 0} PKR`;
+                return `بل #${idx + 1} | کسٹمر: ${cust}\nوقت: ${b.date}\n${itemsStr}\nٹوٹل قیمت: ${b.total} PKR | ادھار: ${b.udhaar || 0} PKR`;
             });
 
-            return `Tamam Mehfooz Bills (Kul Bills: ${savedBills.length}):\n\n` + blocks.join('\n------------------------\n');
+            return `تمام محفوظ بل (کل بل: ${savedBills.length}):\n\n` + blocks.join('\n------------------------\n');
         }
 
         function formatAllUdhaarDetailed() {
             const entries = Object.values(udhaarLedger).filter(c => (Number(c.balance) || 0) > 0);
             if (entries.length === 0) {
-                return 'Kisi bhi customer ka baqi udhaar nahi hai (0 PKR).';
+                return 'اس وقت کسی بھی گاہک کے ذمے کوئی ادھار باقی نہیں ہے (0 PKR)۔';
             }
 
             const grandUdhaar = entries.reduce((s, c) => s + (Number(c.balance) || 0), 0);
             const blocks = entries.map((c, idx) => {
                 const recLines = (c.records || []).map(r =>
-                    `  * Waqt: ${r.date}\n    Samaan: ${r.itemsSummary}\n    Total Bill: ${r.billTotal} PKR | Cash: ${r.cashPaid} PKR | Udhaar: ${r.udhaarAdded} PKR`
+                    `  * وقت: ${r.date}\n    تفصیل: ${r.itemsSummary}\n    کل بل: ${r.billTotal} PKR | ادا شدہ: ${r.cashPaid} PKR | ادھار: ${r.udhaarAdded} PKR`
                 ).join('\n');
-                return `${idx + 1}. Naam: ${c.name} — Baqi Udhaar: ${c.balance} PKR` + (recLines ? `\n${recLines}` : '');
+                return `${idx + 1}. نام: ${c.name} — باقی ادھار: ${c.balance} PKR` + (recLines ? `\n${recLines}` : '');
             });
 
-            return `Tamam Udhaar Ki Mukammal Tafseel (Kul Log: ${entries.length} | Kul Udhaar: ${grandUdhaar} PKR):\n\n` + blocks.join('\n------------------------\n');
+            return `تمام ادھار کی مکمل تفصیل (کل افراد: ${entries.length} | کل ادھار: ${grandUdhaar} PKR):\n\n` + blocks.join('\n------------------------\n');
         }
 
         function handleParsedIntent(p) {
             hideAlert();
             hideInfo();
 
+            if (p.intent === 'udhaar_payment_edit' && p.udhaar_edit) {
+                const uEd = p.udhaar_edit;
+                const cname = (uEd.customer_name || p.customer_name || '').trim();
+                const uKey = findUdhaarKey(cname);
+                if (!uKey || !udhaarLedger[uKey]) {
+                    showUrduAlert(`${cname || 'اس گاہک'} کا ادھار ریکارڈ نہیں ملا۔`);
+                    return;
+                }
+
+                const entry = udhaarLedger[uKey];
+                const prevBalance = Number(entry.balance) || 0;
+                const paidNow = uEd.paid_now !== null && uEd.paid_now !== undefined ? Number(uEd.paid_now) : null;
+                let newRemaining = uEd.new_remaining_udhaar !== null && uEd.new_remaining_udhaar !== undefined
+                    ? Number(uEd.new_remaining_udhaar)
+                    : null;
+
+                if (newRemaining === null && paidNow !== null) {
+                    newRemaining = Math.max(0, prevBalance - paidNow);
+                }
+                if (newRemaining === null) {
+                    newRemaining = prevBalance;
+                }
+
+                const deducted = Math.max(0, prevBalance - newRemaining);
+                entry.balance = newRemaining;
+                entry.records = entry.records || [];
+                entry.records.push({
+                    date: new Date().toLocaleString('en-PK'),
+                    itemsSummary: `ادھار ادائیگی / ترمیم (واپس دیے: ${paidNow !== null ? paidNow : deducted} PKR)`,
+                    billTotal: prevBalance,
+                    cashPaid: paidNow !== null ? paidNow : deducted,
+                    udhaarAdded: -deducted
+                });
+
+                persistState();
+                showUrduInfo(`${entry.name} کا ادھار اپڈیٹ ہو گیا ہے۔ باقی ادھار: ${entry.balance} PKR۔`);
+                statusMsg.textContent = 'ادھار اپڈیٹ ہو گیا';
+                return;
+            }
+
             if (p.intent === 'delete_all_bills') {
                 savedBills = [];
                 persistState();
-                showInfo('Tamam save kiye gaye bills delete kar diye gaye hain.');
-                statusMsg.textContent = 'Saare bills delete ho gaye';
+                showUrduInfo('تمام محفوظ بل حذف کر دیے گئے ہیں۔');
+                statusMsg.textContent = 'تمام بل حذف ہو گئے';
                 return;
             }
 
             if (p.intent === 'delete_all_udhaar') {
                 udhaarLedger = {};
                 persistState();
-                showInfo('Tamam udhaar ka record delete kar diya gaya hai.');
-                statusMsg.textContent = 'Saara udhaar delete ho gaya';
+                showUrduInfo('تمام ادھار کا ریکارڈ حذف کر دیا گیا ہے۔');
+                statusMsg.textContent = 'تمام ادھار حذف ہو گیا';
                 return;
             }
 
             if (p.intent === 'set_shop_name' && p.shop_name) {
                 shopName = p.shop_name.trim();
                 persistState();
-                showInfo(`Dukaan ka naam save ho gaya: ${shopName}`);
-                statusMsg.textContent = 'Dukaan ka naam save ho gaya';
+                showUrduInfo(`دکان کا نام محفوظ ہو گیا ہے: ${shopName}`);
+                statusMsg.textContent = 'دکان کا نام محفوظ ہو گیا';
                 return;
             }
 
@@ -811,9 +885,9 @@ STRICT RULES:
                     if (u.mode === 'delete') {
                         if (godam[key]) {
                             delete godam[key];
-                            msgs.push(`${u.name} ko godam ki list se mukammal khatam kar diya gaya hai.`);
+                            msgs.push(`${u.name} کو گودام کی فہرست سے مکمل ختم کر دیا گیا ہے۔`);
                         } else {
-                            msgs.push(`${u.name} godam mein maujood nahi tha.`);
+                            msgs.push(`${u.name} گودام میں موجود نہیں تھا۔`);
                         }
                         return;
                     }
@@ -831,23 +905,23 @@ STRICT RULES:
                     if (u.rate && Number(u.rate) > 0) existing.rate = Number(u.rate);
                     if (u.cost_rate && Number(u.cost_rate) > 0) existing.costRate = Number(u.cost_rate);
                     godam[key] = existing;
-                    msgs.push(`${existing.name}: ${existing.stock} ${existing.unit}${existing.rate ? ` (Rate: ${existing.rate} PKR)` : ''}`);
+                    msgs.push(`${existing.name}: ${existing.stock} ${existing.unit}${existing.rate ? ` (ریٹ: ${existing.rate} PKR)` : ''}`);
                 });
                 persistState();
-                showInfo('Godam Updated:\n' + msgs.join('\n'));
-                statusMsg.textContent = 'Godam Updated';
+                showUrduInfo('گودام اپڈیٹ ہو گیا:\n' + msgs.join('\n'));
+                statusMsg.textContent = 'گودام اپڈیٹ ہو گیا';
                 return;
             }
 
             if (p.intent === 'godam_list') {
                 const keys = Object.keys(godam);
                 if (keys.length === 0) {
-                    showInfo('Godam is waqt khaali hai.');
+                    showUrduInfo('موجودہ گودام کا سامان: گودام اس وقت خالی ہے۔');
                 } else {
-                    const listText = keys.map(k => `- ${godam[k].name || k}: ${godam[k].stock} ${godam[k].unit || 'kg'} (Rate: ${godam[k].rate || 0} PKR)`).join('\n');
-                    showInfo('Godam Mein Maujood Samaan:\n' + listText);
+                    const listText = keys.map(k => `• ${godam[k].name || k}: ${godam[k].stock} ${godam[k].unit || 'kg'} (ریٹ: ${godam[k].rate || 0} PKR)`).join('\n');
+                    showUrduInfo('موجودہ گودام کا سامان:\n' + listText);
                 }
-                statusMsg.textContent = 'Godam list tayar';
+                statusMsg.textContent = 'موجودہ گودام کا سامان تیار ہے';
                 return;
             }
 
@@ -855,45 +929,45 @@ STRICT RULES:
                 const key = findGodamKey(p.search_item || '');
                 const found = key ? godam[key] : null;
                 if (found) {
-                    showInfo(`${found.name}: Godam mein ${found.stock} ${found.unit || 'kg'} maujood hai (Rate: ${found.rate || 0} PKR).`);
+                    showUrduInfo(`${found.name}: گودام میں ${found.stock} ${found.unit || 'kg'} موجود ہے (ریٹ: ${found.rate || 0} PKR)۔`);
                 } else {
-                    showAlert(`${p.search_item || 'Yeh cheez'} meray godam mein maujood nahi hai.`);
+                    showUrduAlert(`${p.search_item || 'یہ چیز'} میرے گودام میں موجود نہیں ہے۔`);
                 }
-                statusMsg.textContent = 'Search mukammal';
+                statusMsg.textContent = 'تلاش مکمل ہو گئی';
                 return;
             }
 
             if (p.intent === 'all_udhaar_detailed') {
-                showInfo(formatAllUdhaarDetailed());
-                statusMsg.textContent = 'Udhaar list tayar';
+                showUrduInfo(formatAllUdhaarDetailed());
+                statusMsg.textContent = 'تمام ادھار کی تفصیل تیار ہے';
                 return;
             }
 
             if (p.intent === 'check_udhaar') {
                 const cname = (p.customer_name || '').trim();
-                const uKey = cname.toLowerCase();
-                const entry = udhaarLedger[uKey];
+                const uKey = findUdhaarKey(cname);
+                const entry = uKey ? udhaarLedger[uKey] : null;
                 if (!entry || (Number(entry.balance) || 0) <= 0) {
-                    showInfo(`${cname || 'Customer'} ka baqi udhaar: 0 PKR`);
+                    showUrduInfo(`${cname || 'اس گاہک'} کا باقی ادھار: 0 PKR`);
                 } else {
                     const recent = (entry.records || []).map(r =>
-                        `  * Waqt: ${r.date}\n    Samaan: ${r.itemsSummary}\n    Total Bill: ${r.billTotal} PKR | Cash: ${r.cashPaid} PKR | Udhaar: ${r.udhaarAdded} PKR`
+                        `  * وقت: ${r.date}\n    تفصیل: ${r.itemsSummary}\n    کل بل: ${r.billTotal} PKR | ادا شدہ: ${r.cashPaid} PKR | ادھار: ${r.udhaarAdded} PKR`
                     ).join('\n');
-                    showInfo(`${entry.name} Ka Baqi Udhaar: ${entry.balance} PKR` + (recent ? `\nTafseel:\n${recent}` : ''));
+                    showUrduInfo(`${entry.name} کا باقی ادھار: ${entry.balance} PKR` + (recent ? `\nتفصیل:\n${recent}` : ''));
                 }
-                statusMsg.textContent = 'Udhaar detail tayar';
+                statusMsg.textContent = 'ادھار کی تفصیل تیار ہے';
                 return;
             }
 
             if (p.intent === 'sale_report') {
-                showInfo(formatSaleReport(p.sale_scope || 'all'));
-                statusMsg.textContent = 'Kamai report tayar';
+                showUrduInfo(formatSaleReport(p.sale_scope || 'all'));
+                statusMsg.textContent = 'کمائی کی رپورٹ تیار ہے';
                 return;
             }
 
             if (p.intent === 'all_bills_detailed') {
-                showInfo(formatAllBillsDetailed());
-                statusMsg.textContent = 'Tamam bills tayar';
+                showUrduInfo(formatAllBillsDetailed());
+                statusMsg.textContent = 'تمام بلوں کی تفصیل تیار ہے';
                 return;
             }
 
@@ -902,36 +976,36 @@ STRICT RULES:
                 const profitTotal = savedBills
                     .filter(b => b.dateKey === todayKey)
                     .reduce((s, b) => s + (Number(b.profit) || 0), 0);
-                showInfo(`Aaj Ka Munafa: ${profitTotal} PKR`);
-                statusMsg.textContent = 'Munafa hisab tayar';
+                showUrduInfo(`آج کا منافع: ${profitTotal} PKR`);
+                statusMsg.textContent = 'منافع کا حساب تیار ہے';
                 return;
             }
 
             if (p.intent === 'get_last_bill') {
                 if (savedBills.length === 0) {
-                    showInfo('Koi purana save bill nahi mila.');
+                    showUrduInfo('کوئی پرانا محفوظ بل نہیں ملا۔');
                 } else {
                     const last = savedBills[savedBills.length - 1];
-                    showInfo('Aakhri Save Bill:\n' + last.receiptText);
+                    showUrduInfo('آخری محفوظ بل:\n' + last.receiptText);
                 }
-                statusMsg.textContent = 'Purana bill mil gaya';
+                statusMsg.textContent = 'پرانا بل مل گیا';
                 return;
             }
 
             if (p.intent === 'get_customer_bill') {
                 const targetCust = (p.customer_name || '').trim().toLowerCase();
                 if (!targetCust) {
-                    showAlert('Customer ka naam wazeh nahi hua.');
+                    showUrduAlert('کسٹمر کا نام واضح نہیں ہوا۔');
                     return;
                 }
                 const matches = savedBills.filter(b => (b.customerName || '').toLowerCase().includes(targetCust));
                 if (matches.length === 0) {
-                    showInfo(`${p.customer_name} ke naam se koi save bill nahi mila.`);
+                    showUrduInfo(`${p.customer_name} کے نام سے کوئی محفوظ بل نہیں ملا۔`);
                 } else {
-                    const formatted = matches.map((b, idx) => `Bill #${idx + 1}:\n${b.receiptText}`).join('\n\n');
-                    showInfo(`${p.customer_name} Ke Bills:\n\n${formatted}`);
+                    const formatted = matches.map((b, idx) => `بل #${idx + 1}:\n${b.receiptText}`).join('\n\n');
+                    showUrduInfo(`${p.customer_name} کے بل:\n\n${formatted}`);
                 }
-                statusMsg.textContent = 'Customer bill mil gaya';
+                statusMsg.textContent = 'کسٹمر کا بل مل گیا';
                 return;
             }
 
@@ -942,7 +1016,7 @@ STRICT RULES:
                 const qtyRemove = Number(act.qty_to_remove) || 0;
 
                 if (!targetCust || !targetItem || qtyRemove <= 0) {
-                    showAlert('Wapsi ke liye customer ka naam, cheez aur miqdaar wazeh nahi hui.');
+                    showUrduAlert('واپسی کے لیے کسٹمر کا نام، چیز اور مقدار واضح نہیں ہوئی۔');
                     return;
                 }
 
@@ -959,7 +1033,7 @@ STRICT RULES:
                 }
 
                 if (billIdx === -1) {
-                    showAlert(`${act.customer_name} ke save bill mein ${act.item_name} nahi mila.`);
+                    showUrduAlert(`${act.customer_name} کے محفوظ بل میں ${act.item_name} نہیں ملا۔`);
                     return;
                 }
 
@@ -981,8 +1055,8 @@ STRICT RULES:
                 if (Number(bill.udhaar) > 0) {
                     const udhaarReduction = Math.min(Number(bill.udhaar), refundedAmount);
                     bill.udhaar = Number(bill.udhaar) - udhaarReduction;
-                    const uKey = (bill.customerName || '').toLowerCase();
-                    if (udhaarLedger[uKey]) {
+                    const uKey = findUdhaarKey(bill.customerName);
+                    if (uKey && udhaarLedger[uKey]) {
                         udhaarLedger[uKey].balance = Math.max(0, Number(udhaarLedger[uKey].balance || 0) - udhaarReduction);
                     }
                 }
@@ -996,8 +1070,8 @@ STRICT RULES:
                 }
 
                 persistState();
-                showInfo(`${bill.customerName} ke bill se ${actualRemoved} ${it.unit || 'kg'} ${it.name} wapsi/cancel kar diya gaya hai. Total sale aur bill update ho gaye hain.`);
-                statusMsg.textContent = 'Bill update ho gaya';
+                showUrduInfo(`${bill.customerName} کے بل سے ${actualRemoved} ${it.unit || 'kg'} ${it.name} واپس کر دیا گیا ہے اور حساب اپڈیٹ ہو گیا ہے۔`);
+                statusMsg.textContent = 'بل اپڈیٹ ہو گیا';
                 return;
             }
 
@@ -1006,7 +1080,7 @@ STRICT RULES:
                 const qtyRemove = Number(p.modify_action.qty_to_remove) || 0;
                 const idx = currentBill.items.findIndex(it => (it.name || '').toLowerCase().includes(targetItem));
                 if (idx === -1) {
-                    showAlert(`Maujooda bill mein ${p.modify_action.item_name} nahi hai.`);
+                    showUrduAlert(`موجودہ بل میں ${p.modify_action.item_name} شامل نہیں ہے۔`);
                     return;
                 }
                 const it = currentBill.items[idx];
@@ -1018,12 +1092,12 @@ STRICT RULES:
                     currentBill.items.splice(idx, 1);
                 }
                 renderBillSummary();
-                showInfo(`Maujooda bill se ${it.name} cancel kar diya gaya hai.`);
-                statusMsg.textContent = 'Bill update ho gaya';
+                showUrduInfo(`موجودہ بل سے ${it.name} کینسل کر دیا گیا ہے۔`);
+                statusMsg.textContent = 'بل اپڈیٹ ہو گیا';
                 return;
             }
 
-            // Default: bill_add (Does NOT touch godam stock yet; stock deducts ONLY on "Bill Save")
+            // Default: bill_add
             if (p.customer_name) {
                 currentBill.customerName = p.customer_name.trim();
             }
@@ -1041,8 +1115,8 @@ STRICT RULES:
             const incomingItems = Array.isArray(p.bill_items) ? p.bill_items : [];
 
             if (incomingItems.length === 0) {
-                showAlert('Bill ki tafseel saaf nahi aayi, dobara bolein.');
-                statusMsg.textContent = 'Dobara bolein';
+                showUrduAlert('بل کی تفصیل صاف نہیں آئی، براہ کرم دوبارہ بولیں۔');
+                statusMsg.textContent = 'دوبارہ بولیں';
                 return;
             }
 
@@ -1053,16 +1127,14 @@ STRICT RULES:
                 const spokenRate = item.rate !== null && item.rate !== undefined ? Number(item.rate) : null;
                 const unit = item.unit || (gItem && gItem.unit) || 'kg';
 
-                // If item is NOT in godam and has no rate/qty given
                 if (!gItem && (!spokenRate || spokenRate <= 0)) {
-                    alerts.push(`${item.name} meray godam mein maujood nahi hai, aur aap ne is ki miqdaar aur qeemat bhi nahi batayi.`);
+                    alerts.push(`${item.name} میرے گودام میں موجود نہیں ہے، اور آپ نے اس کی مقدار اور قیمت بھی نہیں بتائی۔`);
                     return;
                 }
 
                 let finalQty = spokenQty;
                 let finalQtyDisplay = item.qty_display || `${finalQty} ${unit}`;
 
-                // If item IS in godam, check available stock (and already reserved in currentBill)
                 if (gItem) {
                     const alreadyInCurrentBill = currentBill.items
                         .filter(ci => findGodamKey(ci.name) === gKey)
@@ -1070,7 +1142,7 @@ STRICT RULES:
                     const availableStock = Math.max(0, Number(((Number(gItem.stock) || 0) - alreadyInCurrentBill).toFixed(3)));
 
                     if (spokenQty > availableStock) {
-                        alerts.push(`Godam mein sirf ${availableStock} ${gItem.unit || unit} ${gItem.name} maujood hain, is liye sirf ${availableStock} ${gItem.unit || unit} ka hisab lagaya gaya hai.`);
+                        alerts.push(`گودام میں صرف ${availableStock} ${gItem.unit || unit} ${gItem.name} موجود ہے، اس لیے صرف ${availableStock} ${gItem.unit || unit} کا حساب لگایا گیا ہے۔`);
                         finalQty = availableStock;
                         finalQtyDisplay = `${finalQty} ${gItem.unit || unit}`;
                     }
@@ -1082,12 +1154,12 @@ STRICT RULES:
                 }
 
                 if (finalQty <= 0) {
-                    alerts.push(`${gItem ? gItem.name : item.name} ki miqdaar 0 ya wazeh nahi hai.`);
+                    alerts.push(`${gItem ? gItem.name : item.name} کی مقدار واضح نہیں بتائی گئی۔`);
                     return;
                 }
 
                 if (!rate || rate <= 0) {
-                    alerts.push(`${gItem ? gItem.name : item.name} ka rate nahi bataya gaya.`);
+                    alerts.push(`${gItem ? gItem.name : item.name} کا ریٹ نہیں بتایا گیا۔`);
                 }
 
                 const safeRate = rate && rate > 0 ? rate : 0;
@@ -1114,12 +1186,11 @@ STRICT RULES:
             renderBillSummary();
 
             if (alerts.length > 0) {
-                showAlert([...new Set(alerts)].join('\n'));
+                showUrduAlert([...new Set(alerts)].join('\n'));
             }
-            statusMsg.textContent = 'Bill tayar hai (Save dabane par record/stock update hoga)';
+            statusMsg.textContent = 'بل تیار ہے (محفوظ کرنے کے لیے بل سیو دبائیں)';
         }
 
-        // "Naya Bill" discards unsaved currentBill without touching godam, savedBills, sale, or udhaar
         newItemBtn.addEventListener('click', () => {
             currentBill = {
                 customerName: '',
@@ -1132,16 +1203,16 @@ STRICT RULES:
             hideAlert();
             hideInfo();
             renderBillSummary();
-            statusMsg.textContent = 'Naya bill shuru (purana unsaved hisab chhor diya gaya)';
+            statusMsg.textContent = 'نیا بل شروع ہو گیا';
         });
 
         btPrintBtn.addEventListener('click', async () => {
             if (currentBill.items.length === 0) {
-                showAlert('Print karne ke liye pehle bill banayein.');
+                showUrduAlert('پرنٹ کرنے کے لیے پہلے بل بنائیں۔');
                 return;
             }
             if (!navigator.bluetooth) {
-                showAlert('Bluetooth printer connect karein.');
+                showUrduAlert('پرنٹر کنیکٹ کریں۔');
                 return;
             }
             try {
@@ -1157,15 +1228,15 @@ STRICT RULES:
                 const receiptText = buildBackendReceiptText();
                 const encoder = new TextEncoder();
                 await btCharacteristic.writeValue(encoder.encode(receiptText + '\n\n\n'));
-                statusMsg.textContent = 'Parchi print ho gayi';
+                statusMsg.textContent = 'پرچی پرنٹ ہو گئی';
             } catch (err) {
-                showAlert('Printer connect karein: ' + err.message);
+                showUrduAlert('پرنٹر کنیکٹ کریں: ' + err.message);
             }
         });
 
         whatsappBtn.addEventListener('click', () => {
             if (currentBill.items.length === 0) {
-                showAlert('Share karne ke liye pehle bill banayein.');
+                showUrduAlert('واٹس ایپ پر بھیجنے کے لیے پہلے بل بنائیں۔');
                 return;
             }
             const receiptText = buildBackendReceiptText();
@@ -1176,14 +1247,12 @@ STRICT RULES:
             window.open(url, '_blank');
         });
 
-        // "Bill Save" deducts godam stock, saves bill to total sales/list, and records udhaar
         saveBtn.addEventListener('click', () => {
             if (currentBill.items.length === 0) {
-                showAlert('Save karne ke liye pehle bill banayein.');
+                showUrduAlert('محفوظ کرنے کے لیے پہلے بل بنائیں۔');
                 return;
             }
 
-            // Deduct stock from godam ONLY upon saving
             currentBill.items.forEach(item => {
                 const gKey = item.godamKey || findGodamKey(item.name);
                 if (gKey && godam[gKey] && Number(item.qty) > 0) {
@@ -1203,7 +1272,7 @@ STRICT RULES:
             const receiptText = buildBackendReceiptText(currentBill, now.toLocaleString('en-PK'));
 
             if (currentBill.customerName && Number(currentBill.udhaar) > 0) {
-                const uKey = currentBill.customerName.toLowerCase();
+                const uKey = findUdhaarKey(currentBill.customerName) || currentBill.customerName.toLowerCase();
                 if (!udhaarLedger[uKey]) {
                     udhaarLedger[uKey] = { name: currentBill.customerName, balance: 0, records: [] };
                 }
@@ -1229,8 +1298,8 @@ STRICT RULES:
             });
 
             persistState();
-            showInfo('Bill save ho gaya, stock aur sale/udhaar record update kar diye gaye hain.');
-            statusMsg.textContent = 'Bill save ho gaya';
+            showUrduInfo('بل محفوظ ہو گیا ہے اور اسٹاک و ریکارڈ اپڈیٹ کر دیا گیا ہے۔');
+            statusMsg.textContent = 'بل محفوظ ہو گیا';
         });
 
         renderBillSummary();
