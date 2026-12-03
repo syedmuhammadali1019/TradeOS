@@ -373,10 +373,10 @@
         const saveBtn = document.getElementById('saveBtn');
 
         const STORAGE_KEYS = {
-            SHOP_NAME: 'tradeos_shop_name_v9',
-            INVENTORY: 'tradeos_inventory_v9',
-            UDHAAR: 'tradeos_udhaar_v9',
-            BILLS: 'tradeos_bills_v9'
+            SHOP_NAME: 'tradeos_shop_name_v10',
+            INVENTORY: 'tradeos_inventory_v10',
+            UDHAAR: 'tradeos_udhaar_v10',
+            BILLS: 'tradeos_bills_v10'
         };
 
         const BRAND_CATALOG = [
@@ -418,7 +418,6 @@
             return '';
         }
 
-        // Convert pao rate into per-kg rate (1 pao = 0.25 kg -> multiply by 4 for 1 kg)
         function toPerKgRate(rateValue, rateBasis = 'per_kg', unit = 'kg') {
             const r = Number(rateValue);
             if (!r || r <= 0) return 0;
@@ -701,7 +700,7 @@
                 fd.append('file', blob, 'speech.webm');
                 fd.append('model', 'whisper-1');
                 fd.append('language', 'ur');
-                fd.append('prompt', 'دکان کا حساب، بل، چینی، گھی، آٹا، چاول، دال، کوکنگ آئل، مونگ کی دال، مسور کی دال، ایک پاؤ، کلو، خریدتا ہوں، بیچتا ہوں، پرافٹ، گودام، ادھار۔');
+                fd.append('prompt', 'دکان کا حساب، بل، چینی، گھی، آٹا، چاول، دال، کوکنگ آئل، مونگ کی دال، مسور کی دال، ایک پاؤ، کلو، خرید رہا ہوں، بیچ رہا ہوں، پرافٹ، گودام، ادھار۔');
 
                 const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
                     method: 'POST',
@@ -728,6 +727,72 @@
             }
         }
 
+        // Fallback parser for statements like "میں 100 کلو چینی 22500 کی خرید رہا ہوں اور 24000 کی بیچ رہا ہوں"
+        function extractRateAndProfitFromText(rawText) {
+            const t = String(rawText || '').trim();
+            const hasBuyOrSell = /(خرید|خريد|بیچ|بيع|پرافٹ|منافع)/i.test(t);
+            const isBillRequest = /(بل بنا|بل میں|کسٹمر|ادھار|واپس|کینسل)/i.test(t);
+            if (!hasBuyOrSell || isBillRequest) return null;
+
+            const normalizedDigits = t
+                .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+                .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
+                .replace(/,/g, '');
+
+            const nums = (normalizedDigits.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+            if (nums.length < 2) return null;
+
+            let itemName = 'چینی';
+            if (/گھی/i.test(t)) itemName = 'گھی';
+            else if (/چاول/i.test(t)) itemName = 'چاول';
+            else if (/آٹا/i.test(t)) itemName = 'آٹا';
+            else if (/کوکنگ آئل|تیل/i.test(t)) itemName = 'کوکنگ آئل';
+            else if (/مونگ/i.test(t)) itemName = 'مونگ کی دال';
+            else if (/مسور/i.test(t)) itemName = 'مسور کی دال';
+
+            let qty = 1;
+            let costTotal = null;
+            let sellTotal = null;
+
+            const qtyMatch = normalizedDigits.match(/(\d+(?:\.\d+)?)\s*(?:کلو|किलो|kg|من)/i);
+            if (qtyMatch) {
+                qty = Number(qtyMatch[1]) || 1;
+            }
+
+            const buyMatch = normalizedDigits.match(/(?:خرید|خريد)[^\d]{0,18}(\d+(?:\.\d+)?)/i) ||
+                             normalizedDigits.match(/(\d+(?:\.\d+)?)[^\d]{0,18}(?:کی\s*خرید|خرید\s*رہا|خريد\s*رہا)/i);
+            const sellMatch = normalizedDigits.match(/(?:بیچ|بيع)[^\d]{0,18}(\d+(?:\.\d+)?)/i) ||
+                              normalizedDigits.match(/(\d+(?:\.\d+)?)[^\d]{0,18}(?:کی\s*بیچ|بیچ\s*رہا|بيع\s*رہا)/i);
+
+            if (buyMatch) costTotal = Number(buyMatch[1]);
+            if (sellMatch) sellTotal = Number(sellMatch[1]);
+
+            if (!costTotal && !sellTotal) {
+                const remaining = nums.filter(n => n !== qty);
+                if (remaining.length >= 2) {
+                    costTotal = remaining[0];
+                    sellTotal = remaining[1];
+                } else if (remaining.length === 1) {
+                    sellTotal = remaining[0];
+                }
+            }
+
+            if (!costTotal && !sellTotal) return null;
+
+            const costRate = costTotal ? Number((costTotal / qty).toFixed(2)) : null;
+            const sellRate = sellTotal ? Number((sellTotal / qty).toFixed(2)) : null;
+
+            return {
+                name: itemName,
+                qty,
+                unit: 'kg',
+                costRate,
+                sellRate,
+                costTotal,
+                sellTotal
+            };
+        }
+
         async function processCommandWithGPT(text, apiKey) {
             statusMsg.textContent = 'حساب تیار ہو رہا ہے...';
 
@@ -742,15 +807,13 @@
 
             const systemPrompt = `You are TradeOS AI assistant for a Pakistani retail shop.
 CRITICAL RULES:
-1. PAO (250g = 0.25 kg) CONVERSION:
-   - If user says "ایک پاؤ" / "پاو" / "pao" for quantity -> qty = 0.25 (unit = "kg").
-   - If user says a rate is for "ایک پاؤ" / "پاو" (e.g., "ایک پاؤ چینی 50 روپے کی ہے" or "ایک پاؤ کا ریٹ 50 ہے"), set "rate": 50 and "rate_basis": "pao". The app automatically multiplies per-kg rate by 4!
+1. PURCHASE & SELL RATE SETUP (VERY IMPORTANT):
+   - Whenever the user states buying/selling prices or rates for an item—such as "میں 100 کلو چینی 22500 کی خرید رہا ہوں اور 24000 کی بیچ رہا ہوں" (even WITHOUT saying the word "گودام" or when godam already has 150kg or 1000kg)—use intent="rate_profit_setup"!
+   - Calculate per-kg cost_rate = total_purchase_price / qty (e.g., 22500 / 100 = 225) and per-kg sell rate = total_sell_price / qty (e.g., 24000 / 100 = 240).
+   - Do NOT return empty bill_items or a "بل کی تفصیل صاف نہیں آئی" alert for purchase/sell rate statements!
+2. PAO (250g = 0.25 kg) CONVERSION:
+   - If user says a rate is for "ایک پاؤ" / "پاو" / "pao", set "rate_basis": "pao".
    - If user asks for "ایک کلو چینی کا ریٹ بتا", use intent="voice_search" with search_item="چینی".
-2. PURCHASE VS SELL RATE FOR PROFIT:
-   - If user says e.g. "میں 100 کلو چینی 14 ہزار روپے کی خریدتا ہوں اور 15 ہزار روپے میں بیچتا ہوں" (whether in bill or godam context), compute:
-     * total_purchase_cost = 14000 -> cost_rate per kg = 14000 / 100 = 140.
-     * total_sell_price = 15000 -> rate per kg = 15000 / 100 = 150.
-     * Put this in "godam_updates" (with mode="set" or "add") if stock/godam is being set/updated, or in "bill_items" if adding to current bill.
 3. PROFIT & SALE REPORTS:
    - "آج کی کمائی / ٹوٹل سیل" -> intent="sale_report", sale_scope="today"
    - "ساری کمائی" -> intent="sale_report", sale_scope="all"
@@ -764,7 +827,7 @@ Stored memory: ${JSON.stringify(memorySnapshot)}
 
 Return ONLY valid JSON:
 {
-  "intent": "bill_add" | "bill_cancel_item" | "saved_bill_modify" | "udhaar_payment_edit" | "get_customer_bill" | "set_shop_name" | "godam_update" | "godam_list" | "voice_search" | "check_udhaar" | "all_udhaar_detailed" | "delete_all_udhaar" | "sale_report" | "profit_report" | "all_bills_detailed" | "delete_all_bills" | "get_last_bill",
+  "intent": "bill_add" | "rate_profit_setup" | "bill_cancel_item" | "saved_bill_modify" | "udhaar_payment_edit" | "get_customer_bill" | "set_shop_name" | "godam_update" | "godam_list" | "voice_search" | "check_udhaar" | "all_udhaar_detailed" | "delete_all_udhaar" | "sale_report" | "profit_report" | "all_bills_detailed" | "delete_all_bills" | "get_last_bill",
   "sale_scope": "all" | "today",
   "report_period": "today" | "week" | "all",
   "target_item": "string or null",
@@ -774,6 +837,9 @@ Return ONLY valid JSON:
   "cash_paid": number or null,
   "udhaar_amount": number or null,
   "search_item": "string or null",
+  "rate_setup_items": [
+    { "name": "string", "brand": "string", "qty": number, "unit": "kg" | "pcs", "cost_rate": number or null, "rate": number or null, "rate_basis": "per_kg" | "pao" }
+  ],
   "udhaar_edit": {
     "customer_name": "string",
     "paid_now": number or null,
@@ -816,11 +882,89 @@ Return ONLY valid JSON:
                 if (!res.ok) throw new Error(data.error?.message || 'GPT-4o Error');
 
                 const parsed = JSON.parse(data.choices[0].message.content);
+
+                // If GPT misclassified a buy/sell rate statement as bill_add with empty items, recover cleanly
+                const fallbackRate = extractRateAndProfitFromText(text);
+                if (fallbackRate && (!parsed.bill_items || parsed.bill_items.length === 0) && parsed.intent !== 'profit_report') {
+                    parsed.intent = 'rate_profit_setup';
+                    parsed.rate_setup_items = [{
+                        name: fallbackRate.name,
+                        brand: '',
+                        qty: fallbackRate.qty,
+                        unit: fallbackRate.unit,
+                        cost_rate: fallbackRate.costRate,
+                        rate: fallbackRate.sellRate,
+                        rate_basis: 'per_kg'
+                    }];
+                    parsed.missing_alerts = [];
+                }
+
                 handleParsedIntent(parsed);
             } catch (err) {
                 showUrduAlert('حساب سمجھنے میں خرابی آئی: ' + err.message);
                 statusMsg.textContent = 'خرابی پیش آئی';
             }
+        }
+
+        function applyRateAndProfitSetup(itemsList) {
+            const lines = [];
+            (itemsList || []).forEach(u => {
+                const canonName = normalizeBrandItemName(u.name, u.brand);
+                const brandVal = detectBrandName(u.name, u.brand);
+                const existingKey = findGodamKey(canonName);
+                const key = existingKey || canonName;
+                const unit = u.unit || 'kg';
+                const qty = Number(u.qty) || 1;
+
+                const existing = godam[key] || {
+                    name: canonName,
+                    brand: brandVal,
+                    stock: 0,
+                    unit: unit,
+                    rate: 0,
+                    costRate: 0
+                };
+
+                existing.name = canonName;
+                if (brandVal) existing.brand = brandVal;
+                if (u.unit) existing.unit = unit;
+
+                const perKgSell = toPerKgRate(u.rate, u.rate_basis, existing.unit);
+                const perKgCost = toPerKgRate(u.cost_rate, u.rate_basis, existing.unit);
+
+                if (perKgSell > 0) existing.rate = perKgSell;
+                if (perKgCost > 0) existing.costRate = perKgCost;
+
+                godam[key] = existing;
+
+                const sellRate = Number(existing.rate) || 0;
+                const costRate = Number(existing.costRate) || 0;
+                const profitPerUnit = (sellRate > 0 && costRate > 0)
+                    ? Number((sellRate - costRate).toFixed(2))
+                    : 0;
+                const profitForQty = Number((profitPerUnit * qty).toFixed(2));
+                const profitPerPao = (existing.unit === 'kg' && profitPerUnit > 0)
+                    ? Number((profitPerUnit / 4).toFixed(2))
+                    : null;
+
+                let itemSummary = `• ${existing.name} (${qty} ${existing.unit} کا حساب): خرید ریٹ ${costRate} PKR/${existing.unit} | بیچ ریٹ ${sellRate} PKR/${existing.unit}`;
+                if (sellRate > 0 && costRate > 0) {
+                    itemSummary += `\n  منافع: ${profitPerUnit} PKR فی ${existing.unit}`;
+                    if (profitPerPao !== null) {
+                        itemSummary += ` (${profitPerPao} PKR فی پاؤ)`;
+                    }
+                    itemSummary += ` | ${qty} ${existing.unit} پر کل منافع: ${profitForQty} PKR`;
+                }
+                if (Number(existing.stock) > 0) {
+                    itemSummary += `\n  (موجودہ گودام اسٹاک: ${existing.unit}${existing.stock} محفوظ ہے)`;
+                }
+                lines.push(itemSummary);
+            });
+
+            persistState();
+            const finalText = 'جی بالکل، ریٹ اور منافع کا حساب درست ہو گیا ہے:\n' + lines.join('\n\n');
+            showUrduInfo(finalText, formatGodamDetailed());
+            statusMsg.textContent = 'ریٹ اور منافع کا حساب سیٹ ہو گیا';
         }
 
         function findGodamKey(name) {
@@ -1020,7 +1164,6 @@ Return ONLY valid JSON:
             return `تمام ادھار کی مکمل تفصیل (کل افراد: ${entries.length} | کل ادھار: ${grandUdhaar} PKR):\n\n` + blocks.join('\n------------------------\n');
         }
 
-        // Godam list shows per-kg rate (already converted if pao rate was given)
         function formatGodamDetailed() {
             const keys = Object.keys(godam);
             if (keys.length === 0) {
@@ -1042,6 +1185,16 @@ Return ONLY valid JSON:
         function handleParsedIntent(p) {
             hideAlert();
             hideInfo();
+
+            if (p.intent === 'rate_profit_setup') {
+                const list = Array.isArray(p.rate_setup_items) && p.rate_setup_items.length > 0
+                    ? p.rate_setup_items
+                    : (Array.isArray(p.godam_updates) ? p.godam_updates : []);
+                if (list.length > 0) {
+                    applyRateAndProfitSetup(list);
+                    return;
+                }
+            }
 
             if (p.intent === 'udhaar_payment_edit' && p.udhaar_edit) {
                 const uEd = p.udhaar_edit;
