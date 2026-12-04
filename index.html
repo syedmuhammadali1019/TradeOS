@@ -373,15 +373,15 @@
         const saveBtn = document.getElementById('saveBtn');
 
         const STORAGE_KEYS = {
-            SHOP_NAME: 'klyvo_shop_name_v12',
-            INVENTORY: 'klyvo_inventory_v12',
-            UDHAAR: 'klyvo_udhaar_v12',
-            BILLS: 'klyvo_bills_v12',
-            BILL_SEQ: 'klyvo_bill_seq_v12'
+            SHOP_NAME: 'klyvo_shop_name_v13',
+            INVENTORY: 'klyvo_inventory_v13',
+            UDHAAR: 'klyvo_udhaar_v13',
+            BILLS: 'klyvo_bills_v13',
+            BILL_SEQ: 'klyvo_bill_seq_v13'
         };
 
         const BRAND_CATALOG = [
-            { match: ['lux', 'lux soap', 'لکس', 'لکس صابن', 'lag sabun', 'lag soap', 'لگ صابن', 'لگ sabun'], canonical: 'Lux soap', brand: 'Lux' },
+            { match: ['lux', 'lux soap', 'لکس', 'لکس صابن', 'لکھ صابن', 'lag sabun', 'lag soap', 'لگ صابن', 'لگ sabun'], canonical: 'Lux soap', brand: 'Lux' },
             { match: ['lifebuoy', 'life buoy', 'لائف بوائے', 'لائف بوائے صابن', 'lab', 'lag lif', 'lag life', 'لیب', 'لیگ لف'], canonical: 'Lifebuoy', brand: 'Lifebuoy' },
             { match: ['surf excel', 'surf', 'سرف ایکسل', 'سرف'], canonical: 'Surf Excel', brand: 'Surf Excel' },
             { match: ['ariel', 'اریئل'], canonical: 'Ariel', brand: 'Ariel' },
@@ -407,18 +407,25 @@
             { name: 'چینی', unit: 'kg', patterns: [/چینی/i, /cheeni/i, /sugar/i] },
             { name: 'چاول', unit: 'kg', patterns: [/چاول/i, /chawal/i, /rice/i] },
             { name: 'گھی', unit: 'kg', patterns: [/گھی/i, /ghee/i] },
-            { name: 'میدے', canonical: 'میدہ', unit: 'kg', patterns: [/میدے|میدہ|میدا/i, /maida/i] },
+            { name: 'میدہ', canonical: 'میدہ', unit: 'kg', patterns: [/میدے|میدہ|میدا/i, /maida/i] },
             { name: 'سوجی', unit: 'kg', patterns: [/سوجی/i, /suji|sooji/i] },
             { name: 'مونگ کی دال', unit: 'kg', patterns: [/مونگ\s*(?:کی)?\s*دال|مونگ/i, /moong/i] },
-            { name: 'مسور کی دال', unit: 'kg', patterns: [/مسور\s*(?:کی)?\s*دال|مسور|مسلسل\s*(?:کی)?\s*دال/i, /masoor/i] },
+            { name: 'مسور کی دال', unit: 'kg', patterns: [/مسور\s*(?:کی)?\s*دال|مسوری\s*دال|مسور|مسلسل\s*(?:کی)?\s*دال/i, /masoor/i] },
             { name: 'آٹا', unit: 'kg', patterns: [/آٹا|اٹا/i, /atta|flour/i] },
             { name: 'کوکنگ آئل', unit: 'kg', patterns: [/کوکنگ\s*آئل|تیل/i, /cooking\s*oil|oil/i] },
             { name: 'Lifebuoy', unit: 'pcs', patterns: [/لائف\s*بوائے(?:\s*صابن)?|لیب|لیگ\s*لف/i, /lifebuoy|lag\s*lif/i] },
-            { name: 'Lux soap', unit: 'pcs', patterns: [/لکس(?:\s*صابن)?|لگ\s*صابن/i, /lux(?:\s*soap)?|lag\s*sabun/i] }
+            { name: 'Lux soap', unit: 'pcs', patterns: [/لکس(?:\s*صابن)?|لکھ\s*صابن|لگ\s*صابن/i, /lux(?:\s*soap)?|lag\s*sabun/i] }
         ];
 
+        function sanitizeTranscriptText(raw) {
+            return String(raw || '')
+                .replace(/لکھ\s*صابن|لگ\s*صابن/g, 'لکس صابن')
+                .replace(/لیگ\s*لف/g, 'لائف بوائے')
+                .replace(/مسوری\s*دال/g, 'مسور کی دال');
+        }
+
         function normalizeBrandItemName(rawName, explicitBrand = '') {
-            const cleaned = String(rawName || '').trim();
+            const cleaned = sanitizeTranscriptText(rawName).trim();
             if (!cleaned) return '';
             const lower = cleaned.toLowerCase();
 
@@ -435,7 +442,7 @@
             }
 
             if (explicitBrand && explicitBrand.trim()) {
-                const bClean = explicitBrand.trim();
+                const bClean = sanitizeTranscriptText(explicitBrand).trim();
                 if (!lower.includes(bClean.toLowerCase())) {
                     return `${bClean} ${cleaned}`;
                 }
@@ -448,7 +455,7 @@
                 const normBrand = normalizeBrandItemName(explicitBrand, explicitBrand);
                 return normBrand || explicitBrand.trim();
             }
-            const lower = String(rawName || '').toLowerCase();
+            const lower = sanitizeTranscriptText(rawName).toLowerCase();
             for (const entry of BRAND_CATALOG) {
                 if (entry.match.some(m => lower.includes(m.toLowerCase()))) {
                     return entry.brand;
@@ -693,17 +700,17 @@
         }
 
         function normalizeDigitsAndKarachiText(raw) {
-            return String(raw || '')
+            return sanitizeTranscriptText(raw)
                 .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
                 .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
                 .replace(/,/g, '')
                 .trim();
         }
 
-        // Parse multi-item godam stock list like "میرے گودام میں 150 کلو چینی ہے، 200 کلو چاول ہے، 60 لائف بوائے صابن ہے..."
+        // Parse multi-item godam stock list cleanly without zeroing items whose quantity wasn't clearly stated
         function parseGodamStockList(rawText) {
             const t = normalizeDigitsAndKarachiText(rawText);
-            const isStockStatement = /(گودام|اسٹاک|stock|موجود\s*ہے|پڑا\s*ہے|رکھا\s*ہے)/i.test(t) &&
+            const isStockStatement = /(گودام|اسٹاک|stock|موجود\s*ہے|پڑا\s*ہے|رکھا\s*ہے|کوانٹٹی|quantity)/i.test(t) &&
                                      !/(بل\s*بنا|کسٹمر|ادھار|واپس|پرافٹ|منافع)/i.test(t);
             if (!isStockStatement) return null;
 
@@ -713,11 +720,11 @@
                 for (const rx of ki.patterns) {
                     const m = t.match(rx);
                     if (m && typeof m.index === 'number') {
-                        const before = t.slice(Math.max(0, m.index - 22), m.index);
-                        const after = t.slice(m.index + m[0].length, Math.min(t.length, m.index + m[0].length + 18));
+                        const before = t.slice(Math.max(0, m.index - 24), m.index);
+                        const after = t.slice(m.index + m[0].length, Math.min(t.length, m.index + m[0].length + 20));
 
                         let qty = null;
-                        let unit = ki.unit || 'kg';
+                        const unit = ki.unit || 'kg';
 
                         const qtyBefore = before.match(/(\d+(?:\.\d+)?)\s*(?:کلو|kg|kilo|من|mann|عدد|پیس|pcs)?\s*$/i);
                         const qtyAfter = after.match(/^\s*(?:کلو|kg|kilo|من|mann|عدد|پیس|pcs)?\s*(\d+(?:\.\d+)?)/i);
@@ -729,7 +736,7 @@
                         }
 
                         if (qty !== null && !Number.isNaN(qty) && qty >= 0) {
-                            const isAdd = /(?:مزید|اور\s*ڈالو|اور\s*ایڈ|add)/i.test(before);
+                            const isAdd = /(?:مزید|اور\s*ڈالو|اور\s*ایڈ|add|بڑھا|barha)/i.test(before);
                             updates.push({
                                 name: canon,
                                 brand: detectBrandName(canon, ''),
@@ -749,9 +756,7 @@
             return updates.length > 0 ? updates : null;
         }
 
-        // Parse single or multiple item rate updates without touching stock:
-        // e.g. "میرے میدے کا ریٹ ہے 80 روپے، سوجی کا ریٹ ہے 80 روپے، لائف بوائے کا ریٹ ہے 60 روپے اور چاول کا ریٹ ہے 250 روپے"
-        // or "چینی کا ریٹ 150 کر دو"
+        // Parse single or multiple item rate/price updates without ever zeroing existing stock
         function parseRateOnlyUpdates(rawText) {
             const t = normalizeDigitsAndKarachiText(rawText);
             const hasRateWord = /(ریٹ|rate|قیمت|qeemat|price)/i.test(t);
@@ -765,8 +770,8 @@
                 for (const rx of ki.patterns) {
                     const m = t.match(rx);
                     if (m && typeof m.index === 'number') {
-                        const snippet = t.slice(m.index, Math.min(t.length, m.index + m[0].length + 45));
-                        const rateMatch = snippet.match(/(?:ریٹ|rate|قیمت|qeemat|price)[^\d]{0,18}(\d+(?:\.\d+)?)/i) ||
+                        const snippet = t.slice(m.index, Math.min(t.length, m.index + m[0].length + 48));
+                        const rateMatch = snippet.match(/(?:ریٹ|rate|قیمت|qeemat|price)[^\d]{0,20}(\d+(?:\.\d+)?)/i) ||
                                         snippet.match(/(\d+(?:\.\d+)?)\s*(?:روپے|روپیہ|rs|pkr|کلو|kg)/i);
                         if (rateMatch) {
                             const val = Number(rateMatch[1]);
@@ -888,8 +893,10 @@
         }
 
         async function runLocalOrGPTCommand(text, apiKey) {
-            // Instant local handling for multi-item godam stock statements
-            const localStockList = parseGodamStockList(text);
+            const cleanText = sanitizeTranscriptText(text);
+            liveText.value = cleanText;
+
+            const localStockList = parseGodamStockList(cleanText);
             if (localStockList && localStockList.length > 0) {
                 hideAlert();
                 hideInfo();
@@ -897,8 +904,7 @@
                 return;
             }
 
-            // Instant local handling for single/multiple item rate-only updates (never zeroes stock)
-            const localRateList = parseRateOnlyUpdates(text);
+            const localRateList = parseRateOnlyUpdates(cleanText);
             if (localRateList && localRateList.length > 0) {
                 hideAlert();
                 hideInfo();
@@ -911,7 +917,7 @@
                 return;
             }
             hideAlert();
-            await processCommandWithGPT(text, apiKey);
+            await processCommandWithGPT(cleanText, apiKey);
         }
 
         buildBillBtn.addEventListener('click', async () => {
@@ -971,7 +977,7 @@
                 fd.append('file', blob, 'speech.webm');
                 fd.append('model', 'whisper-1');
                 fd.append('language', 'ur');
-                fd.append('prompt', 'KLYVO دکان کا حساب، بل نمبر، چینی، چاول، گھی، میدہ، سوجی، مونگ کی دال، مسور کی دال، لکس صابن، لائف بوائے، سرف ایکسل، ڈالڈا، ایک پاؤ، کلو، ریٹ، خریدتا ہوں، بیچتا ہوں، پرافٹ، گودام، ادھار۔');
+                fd.append('prompt', 'KLYVO دکان کا حساب، بل نمبر، چینی، چاول، گھی، میدہ، سوجی، مونگ کی دال، مسور کی دال، لکس صابن، لائف بوائے صابن، سرف ایکسل، ڈالڈا، کوکنگ آئل، آٹا، ایک پاؤ، کلو، ریٹ، قیمت، خریدتا ہوں، بیچتا ہوں، پرافٹ، گودام، ادھار۔');
 
                 const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
                     method: 'POST',
@@ -982,7 +988,7 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error?.message || 'Whisper Error');
 
-                const spoken = (data.text || '').trim();
+                const spoken = sanitizeTranscriptText((data.text || '').trim());
                 liveText.value = spoken;
 
                 if (!spoken || spoken.length < 2) {
@@ -1013,19 +1019,15 @@
 
             const systemPrompt = `You are KLYVO AI assistant for a Pakistani retail shop (including Karachi slang & Roman Urdu/Urdu).
 CRITICAL RULES:
-1. BRAND NAME ACCURACY:
-   - Always normalize brand names accurately: "Lux soap" (NEVER "Lag sabun"), "Lifebuoy" (NEVER "Lab" or "Lag Lif"), "Surf Excel", "Ariel", "Safeguard", "Dettol", "Sunsilk", "Pantene", "Head & Shoulders", "Dalda", "Habib", "Shan", "National", "Tapal", "Lipton", "Olper's", "MilkPak", "Coca-Cola", "Pepsi".
+1. BRAND & ITEM NAME ACCURACY:
+   - "Lux soap" (NEVER "Lag sabun" or "لکھ صابن"), "Lifebuoy" (NEVER "Lab" or "Lag Lif"), "میدہ", "سوجی", "مسور کی دال", "مونگ کی دال", "چینی", "چاول", "گھی".
 2. RATE UPDATE WITHOUT ZEROING STOCK:
-   - Whenever the user states or changes rate(s) of item(s) (e.g., "میدے کا ریٹ 80 روپے، سوجی کا ریٹ 80 روپے، لائف بوائے کا ریٹ 60 روپے، چاول کا ریٹ 250 روپے" or "چینی کا ریٹ 150 کر دو"), use intent="godam_update" with mode="rate_only" and qty=null—NEVER zero out existing stock or touch other items!
-   - When the user states stock/inventory in godam (e.g., "میرے گودام میں 150 کلو چینی ہے"), use intent="godam_update" with mode="set" (or "add" if adding more).
-3. BILL LOOKUP BY BILL NUMBER OR CUSTOMER NAME:
-   - "bill number 3 nikaalo" -> intent="get_bill_by_number", bill_number=3.
-   - "Ali ka bill dikhao" -> intent="get_customer_bill", customer_name="Ali".
+   - Whenever the user states or changes rate(s)/price(s) of item(s) (e.g., "لکس صابن کی قیمت ہے 90 روپے" or "میدے کا ریٹ 80 روپے"), use intent="godam_update" with mode="rate_only" and qty=null—NEVER set stock/qty to 0 and NEVER touch other items!
+3. STOCK UPDATE ONLY WHEN QUANTITY IS EXPLICIT:
+   - Only set/add stock if a specific quantity is clearly stated for that item. Never zero out existing items.
 4. SAFE DELETE VS VIEW / ADD INTENT:
    - Never delete bills when user asks to send/show/view/add bills.
-5. PURCHASE & SELL RATE SETUP:
-   - "میں 100 کلو چینی 22500 کی خرید رہا ہوں اور 24000 کی بیچ رہا ہوں" -> intent="rate_profit_setup".
-6. Write ALL alerts in "missing_alerts" in clean URDU SCRIPT (اُردو).
+5. Write ALL alerts in "missing_alerts" in clean URDU SCRIPT (اُردو).
 
 Stored memory: ${JSON.stringify(memorySnapshot)}
 
@@ -1195,7 +1197,7 @@ Return ONLY valid JSON:
 
         function findGodamKey(name) {
             const normalized = normalizeBrandItemName(name).toLowerCase().trim();
-            const rawLower = String(name || '').toLowerCase().trim();
+            const rawLower = sanitizeTranscriptText(name).toLowerCase().trim();
             for (const k of Object.keys(godam)) {
                 const kl = k.toLowerCase();
                 if (
@@ -1530,7 +1532,8 @@ Return ONLY valid JSON:
 
                     const existing = godam[key] || { name: canonName, brand: brandVal, stock: 0, unit: unit, rate: 0, costRate: 0 };
 
-                    const hasExplicitQty = u.qty !== null && u.qty !== undefined && !Number.isNaN(Number(u.qty)) && Number(u.qty) >= 0 && u.mode !== 'rate_only';
+                    // Only modify stock when an explicit positive quantity is given outside rate_only mode
+                    const hasExplicitQty = u.qty !== null && u.qty !== undefined && !Number.isNaN(Number(u.qty)) && Number(u.qty) > 0 && u.mode !== 'rate_only';
                     if (hasExplicitQty) {
                         const qty = Number(u.qty);
                         if (u.mode === 'subtract') {
@@ -1932,7 +1935,6 @@ Return ONLY valid JSON:
                 return;
             }
 
-            // Prevent saving the exact same bill twice on repeated clicks
             if (currentBill.alreadySaved) {
                 showUrduInfo('یہ بل پہلے ہی ایک بار محفوظ ہو چکا ہے۔ نیا بل بنانے کے لیے "Naya Bill" دبائیں۔', null);
                 statusMsg.textContent = 'بل پہلے ہی محفوظ ہو چکا ہے';
