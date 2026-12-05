@@ -2577,5 +2577,371 @@ Return ONLY valid JSON:
     };
 })();
 </script>
+    <script>
+/* =========================================================================
+   KLYVO FINAL 20+ BULK, PROFIT & SURGICAL EDIT ENGINE (Roman Urdu Ready)
+   - Handles 20+ items in one prompt (Item, Brand, Qty, Rate)
+   - Handles 20+ items buy/sell & per-item + grand total profit
+   - Surgical edit: edits ONLY target item's qty OR rate without touching others
+   ========================================================================= */
+(function () {
+    'use strict';
+
+    const PROFIT_KEY = localStorage.getItem('klyvo_profit_ledger_v14')
+        ? 'klyvo_profit_ledger_v14'
+        : 'klyvo_profit_ledger_v13';
+
+    window.profitLedger = window.profitLedger || JSON.parse(localStorage.getItem(PROFIT_KEY) || '{}');
+    window.godam = window.godam || {};
+
+    function saveAll() {
+        try {
+            localStorage.setItem(PROFIT_KEY, JSON.stringify(window.profitLedger));
+        } catch (e) {}
+        if (typeof persistState === 'function') {
+            persistState();
+        }
+    }
+
+    function normalizeInput(raw) {
+        return String(raw || '')
+            .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+            .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
+            .replace(/کجی/gi, 'کلو')
+            .replace(/50\s*wali\s*patti(?:\s*ka\s*dabba)?/gi, 'Tapal Danedar')
+            .replace(/لکھ\s*صابن|لگ\s*صابن|lag\s*sabun|lag\s*soap/gi, 'Lux soap')
+            .replace(/لیگ\s*لف|lag\s*lif/gi, 'Lifebuoy')
+            .replace(/مسوری\s*دال/gi, 'Masoor ki daal')
+            .replace(/,/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function convertWeightRate(val, chunk, unit) {
+        const n = Number(val);
+        if (!n || n <= 0) return 0;
+        if (unit === 'kg') {
+            if (/(?:1\s*پاؤ|ایک\s*پاؤ|1\s*pao|ek\s*pao|پاؤ|پاو|pao)/i.test(chunk)) {
+                return Number((n * 4).toFixed(2));
+            }
+            if (/(?:آدھا\s*کلو|ادھا\s*کلو|aadha\s*kilo|adha\s*kilo|half\s*kg|0\.5\s*کلو)/i.test(chunk)) {
+                return Number((n * 2).toFixed(2));
+            }
+        }
+        return n;
+    }
+
+    function findExistingKey(name) {
+        const target = String(name || '').toLowerCase().trim();
+        if (!target) return null;
+        for (const k of Object.keys(window.godam)) {
+            const kl = k.toLowerCase();
+            if (kl === target || kl.includes(target) || target.includes(kl)) {
+                return k;
+            }
+        }
+        return null;
+    }
+
+    // Splits a 20+ item prompt into separate clauses using line breaks, commas, "aur", or item/brand boundaries
+    function splitMultiItemClauses(text) {
+        const rawClauses = text
+            .split(/(?:\n+|\r+|;+|\s+aur\s+|\s+اور\s+|\s*,\s*)/i)
+            .map(s => s.trim())
+            .filter(Boolean);
+
+        const clauses = [];
+        for (const part of rawClauses) {
+            // If multiple "qty kg/pcs <item>" patterns sit inside one clause, split them cleanly
+            const subMatches = part.match(/(?:\d+(?:\.\d+)?\s*(?:کلو|kilo|kg|پیس|pcs|ڈبہ|dabba|پیکٹ|pack)\s+[a-zA-Z\u0600-\u06FF\s'’-]+?(?=\s+\d+(?:\.\d+)?\s*(?:کلو|kilo|kg|پیس|pcs|ڈبہ|dabba|پیکٹ|pack)\s+[a-zA-Z\u0600-\u06FF]|$))/gi);
+            if (subMatches && subMatches.length > 1) {
+                subMatches.forEach(sm => clauses.push(sm.trim()));
+            } else {
+                clauses.push(part);
+            }
+        }
+        return clauses;
+    }
+
+    function extractItemDetailsFromClause(clause) {
+        const unitMatch = clause.match(/\b(کلو|kilo|kg|پیس|pcs|ڈبہ|dabba|پیکٹ|pack|بوتل|bottle|ساشے|sachet)\b/i);
+        const unit = unitMatch
+            ? (/^(?:پیس|pcs|ڈبہ|dabba|پیکٹ|pack|بوتل|bottle|ساشے|sachet)$/i.test(unitMatch[1]) ? 'pcs' : 'kg')
+            : 'kg';
+
+        // Extract quantity before or right after unit
+        let qty = null;
+        const qBeforeUnit = clause.match(/(\d+(?:\.\d+)?)\s*(?:کلو|kilo|kg|پیس|pcs|ڈبہ|dabba|پیکٹ|pack|بوتل|bottle|ساشے|sachet)/i);
+        const qAfterUnit = clause.match(/(?:کلو|kilo|kg|پیس|pcs|ڈبہ|dabba|پیکٹ|pack)\s*(\d+(?:\.\d+)?)/i);
+        if (qBeforeUnit) qty = Number(qBeforeUnit[1]);
+        else if (qAfterUnit) qty = Number(qAfterUnit[1]);
+
+        // Extract rate (avoiding unit weight numbers like "1" in "1 kg" or "1 pao")
+        let rate = null;
+        const rateExplicit = clause.match(/(?:rate|ریٹ|price|قیمت|rs|pkr|rupay|روپے|روپیہ)[^\d]{0,15}(\d+(?:\.\d+)?)/i) ||
+                             clause.match(/(\d+(?:\.\d+)?)\s*(?:rate|ریٹ|price|قیمت|rs|pkr|rupay|روپے|روپیہ)/i);
+
+        if (rateExplicit) {
+            rate = convertWeightRate(Number(rateExplicit[1]), clause, unit);
+        } else {
+            const allNums = (clause.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+            const filteredNums = allNums.filter((n, idx) => {
+                if (qty !== null && n === qty && idx === 0) return false;
+                if ((n === 1 || n === 0.5) && /(?:1\s*(?:کلو|kilo|kg|پاؤ|pao)|آدھا\s*کلو|aadha\s*kilo)/i.test(clause)) {
+                    return false;
+                }
+                return true;
+            });
+            if (filteredNums.length > 0) {
+                rate = convertWeightRate(filteredNums[filteredNums.length - 1], clause, unit);
+            }
+        }
+
+        // Clean item + brand name by stripping numbers, units, and filler words
+        let cleanName = clause
+            .replace(/\b\d+(?:\.\d+)?\b/g, ' ')
+            .replace(/\b(?:کلو|kilo|kg|پیس|pcs|ڈبہ|dabba|پیکٹ|pack|بوتل|bottle|ساشے|sachet|پاؤ|pao|آدھا|aadha|rate|ریٹ|price|قیمت|rs|pkr|rupay|روپے|روپیہ|ka|ki|ke|wala|wali|aur|اور|godam|stock|add|karo|kar\s*do|mein|میں|hai|ہے)\b/gi, ' ')
+            .replace(/[^\w\u0600-\u06FF\s'’-]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        if (!cleanName) return null;
+
+        return {
+            name: cleanName,
+            unit,
+            qty: (qty !== null && !Number.isNaN(qty)) ? qty : null,
+            rate: (rate !== null && !Number.isNaN(rate) && rate > 0) ? rate : null,
+            rawClause: clause
+        };
+    }
+
+    // 3) Surgical Edit: edits ONLY target item's qty OR rate; never touches other items or fields
+    function trySurgicalEdit(text) {
+        const isEdit = /(?:ki\s*jagah|کی\s*جگہ|badal\s*kar|بدل\s*کر|edit|change|kar\s*do|کر\s*دو|کردو)/i.test(text) &&
+                       !/(?:khareedta|خریدتا|bechta|بیچتا|munafa|منافع|profit|پرافٹ|bill)/i.test(text);
+        if (!isEdit) return false;
+
+        const parsed = extractItemDetailsFromClause(text);
+        if (!parsed || !parsed.name) return false;
+
+        const key = findExistingKey(parsed.name) || parsed.name;
+        const existing = window.godam[key] || {
+            name: parsed.name,
+            stock: 0,
+            unit: parsed.unit,
+            rate: 0,
+            costRate: 0
+        };
+
+        const wantsRateOnly = /(?:rate|ریٹ|price|قیمت|rupay|روپے|rs|pkr)/i.test(text) &&
+                              !/(?:ki\s*jagah|کی\s*جگہ|kg|کلو|kilo|qty|مقدار)/i.test(text);
+
+        const changed = [];
+
+        if (wantsRateOnly && parsed.rate) {
+            existing.rate = parsed.rate;
+            changed.push(`Rate: ${existing.rate} PKR`);
+        } else {
+            // Quantity edit (e.g., "cheeni 150 ki jagah 140 kg kar do")
+            const replaceNums = (text.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+            const targetQty = replaceNums.length >= 2 ? replaceNums[replaceNums.length - 1] : parsed.qty;
+            if (targetQty !== null && !Number.isNaN(targetQty) && targetQty >= 0) {
+                existing.stock = Number(targetQty.toFixed(3));
+                changed.push(`Qty: ${existing.unit}${existing.stock}`);
+            }
+            if (/(?:rate|ریٹ|price|قیمت)/i.test(text) && parsed.rate) {
+                existing.rate = parsed.rate;
+                changed.push(`Rate: ${existing.rate} PKR`);
+            }
+        }
+
+        if (changed.length === 0) return false;
+
+        existing.name = window.godam[key]?.name || parsed.name;
+        window.godam[key] = existing;
+        saveAll();
+
+        const msg = `Sirf ${existing.name} update hua (${changed.join(', ')}). Baqi kisi item, rate, ya qty ko nahi chheda gaya.`;
+        if (typeof showUrduInfo === 'function') showUrduInfo(msg, msg);
+        if (typeof statusMsg !== 'undefined' && statusMsg) statusMsg.textContent = `${existing.name} update ho gaya`;
+        return true;
+    }
+
+    // 2) Bulk Buy/Sell & Accumulated Profit for 20+ items
+    function tryBulkBuySell(text) {
+        const isBuySell = /(?:khareedta|khareed|خریدتا|خرید|bechta|bech|بیچتا|بیچ|munafa|منافع|profit|پرافٹ)/i.test(text) &&
+                          !/(?:bill|بل|udhaar|ادھار|customer|کسٹمر)/i.test(text);
+        if (!isBuySell) return false;
+
+        const clauses = splitMultiItemClauses(text);
+        let updatedCount = 0;
+
+        for (const cl of clauses) {
+            const nums = (cl.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+            if (nums.length < 2) continue;
+
+            const info = extractItemDetailsFromClause(cl);
+            const name = info?.name || 'Item';
+            const unit = info?.unit || 'kg';
+
+            let qty = 1;
+            const qm = cl.match(/(\d+(?:\.\d+)?)\s*(?:کلو|kilo|kg|پیس|pcs)/i);
+            if (qm) qty = Number(qm[1]) || 1;
+            else if (nums.length >= 3 && [100, 50, 25, 10, 5, 1].includes(nums[0])) qty = nums[0];
+
+            let costRaw = null;
+            let sellRaw = null;
+
+            const bm = cl.match(/(?:khareedta|khareed|خریدتا|خرید)[^\d]{0,20}(\d+(?:\.\d+)?)/i) ||
+                       cl.match(/(\d+(?:\.\d+)?)[^\d]{0,15}(?:khareedta|khareed|خریدتا|خرید)/i);
+            const sm = cl.match(/(?:bechta|bech|بیچتا|بیچ)[^\d]{0,20}(\d+(?:\.\d+)?)/i) ||
+                       cl.match(/(\d+(?:\.\d+)?)[^\d]{0,15}(?:bechta|bech|بیچتا|بیچ)/i);
+
+            if (bm) costRaw = Number(bm[1]);
+            if (sm) sellRaw = Number(sm[1]);
+
+            const pool = qm ? nums.filter(n => n !== qty) : nums;
+            if (costRaw === null && sellRaw === null && pool.length >= 2) {
+                costRaw = pool[0];
+                sellRaw = pool[1];
+            } else if (costRaw === null && sellRaw !== null) {
+                const alt = pool.find(n => n !== sellRaw);
+                if (alt !== undefined) costRaw = alt;
+            } else if (sellRaw === null && costRaw !== null) {
+                const alt = pool.find(n => n !== costRaw);
+                if (alt !== undefined) sellRaw = alt;
+            }
+
+            if (!costRaw && !sellRaw) continue;
+
+            const isBatchTotal = qty > 1 && (
+                /100\s*(?:کلو|kilo|kg)/i.test(cl) ||
+                ((costRaw || 0) > 1000 && qty >= 10) ||
+                ((sellRaw || 0) > 1000 && qty >= 10)
+            );
+
+            const unitCost = costRaw
+                ? Number((isBatchTotal ? costRaw / qty : convertWeightRate(costRaw, cl, unit)).toFixed(2))
+                : 0;
+            const unitSell = sellRaw
+                ? Number((isBatchTotal ? sellRaw / qty : convertWeightRate(sellRaw, cl, unit)).toFixed(2))
+                : 0;
+
+            const perUnitProfit = (unitSell > 0 && unitCost > 0)
+                ? Number((unitSell - unitCost).toFixed(2))
+                : 0;
+            const itemProfit = Number((perUnitProfit * qty).toFixed(2));
+
+            const key = findExistingKey(name) || name;
+            const gItem = window.godam[key] || { name, stock: 0, unit, rate: 0, costRate: 0 };
+            gItem.name = name;
+            gItem.unit = unit;
+            if (unitSell > 0) gItem.rate = unitSell;
+            if (unitCost > 0) gItem.costRate = unitCost;
+            window.godam[key] = gItem;
+
+            window.profitLedger[name] = {
+                name,
+                qty,
+                unit,
+                costRate: unitCost,
+                sellRate: unitSell,
+                profitPerUnit: perUnitProfit,
+                totalProfit: itemProfit
+            };
+            updatedCount += 1;
+        }
+
+        if (updatedCount === 0) return false;
+
+        saveAll();
+        const entries = Object.values(window.profitLedger);
+        const grandProfit = Number(entries.reduce((s, x) => s + (Number(x.totalProfit) || 0), 0).toFixed(2));
+        const lines = entries.map((e, i) =>
+            `${i + 1}. ${e.name} (${e.qty} ${e.unit}): Khareed ${e.costRate} | Bech ${e.sellRate} | Per-${e.unit} Munafa: ${e.profitPerUnit} | Total Munafa: ${e.totalProfit} PKR`
+        );
+
+        const out = `Khareed o Farokht Hisab (${entries.length} Items):\n\n` +
+            lines.join('\n') +
+            `\n\n==============================\nMajmooi Kul Munafa: ${grandProfit} PKR`;
+
+        if (typeof showUrduInfo === 'function') showUrduInfo(out, out);
+        if (typeof statusMsg !== 'undefined' && statusMsg) statusMsg.textContent = `${entries.length} items ka munafa tayar hai`;
+        return true;
+    }
+
+    // 1) Bulk Stock + Rate Add for 20+ items in one prompt
+    function tryBulkStockAndRate(text) {
+        const clauses = splitMultiItemClauses(text);
+        const parsedItems = [];
+
+        for (const cl of clauses) {
+            const item = extractItemDetailsFromClause(cl);
+            if (!item || !item.name) continue;
+            if (item.qty === null && !item.rate) continue;
+            parsedItems.push(item);
+        }
+
+        if (parsedItems.length < 2) return false;
+
+        const isBillOrQuery = /(?:bill\s*banao|customer|udhaar|ادھار|kya\s*rate|kitna\s*hai)/i.test(text) &&
+                              !/(?:godam|stock|add|rate|price|ریٹ|قیمت)/i.test(text);
+        if (isBillOrQuery) return false;
+
+        parsedItems.forEach(item => {
+            const key = findExistingKey(item.name) || item.name;
+            const existing = window.godam[key] || {
+                name: item.name,
+                stock: 0,
+                unit: item.unit,
+                rate: 0,
+                costRate: 0
+            };
+
+            const isAddMore = /(?:mazeed|aur\s*add|مزید|اور\s*ڈالو)/i.test(item.rawClause);
+            if (item.qty !== null && item.qty >= 0) {
+                existing.stock = isAddMore
+                    ? Number(((Number(existing.stock) || 0) + item.qty).toFixed(3))
+                    : Number(item.qty.toFixed(3));
+            }
+            if (item.rate && item.rate > 0) {
+                existing.rate = item.rate;
+            }
+            existing.name = item.name;
+            existing.unit = item.unit;
+            window.godam[key] = existing;
+        });
+
+        saveAll();
+
+        const lines = parsedItems.map((it, idx) => {
+            const saved = window.godam[findExistingKey(it.name) || it.name] || it;
+            return `${idx + 1}. ${saved.name} | ${saved.unit}${saved.stock} | Rate: ${saved.rate || 0} PKR`;
+        });
+
+        const out = `Godam & Rate List (${parsedItems.length} Items):\n` + lines.join('\n');
+        if (typeof showUrduInfo === 'function') showUrduInfo(out, out);
+        if (typeof statusMsg !== 'undefined' && statusMsg) statusMsg.textContent = `${parsedItems.length} items update ho gaye`;
+        return true;
+    }
+
+    const prevRun = window.runLocalOrGPTCommand;
+    window.runLocalOrGPTCommand = async function (text, apiKey) {
+        const cleaned = normalizeInput(text);
+        if (typeof liveText !== 'undefined' && liveText) {
+            liveText.value = cleaned;
+        }
+
+        if (trySurgicalEdit(cleaned)) return;
+        if (tryBulkBuySell(cleaned)) return;
+        if (tryBulkStockAndRate(cleaned)) return;
+
+        if (typeof prevRun === 'function') {
+            return await prevRun(cleaned, apiKey);
+        }
+    };
+})();
+</script>
 </body>
 </html>
