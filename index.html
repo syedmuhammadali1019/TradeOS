@@ -2034,5 +2034,548 @@ Return ONLY valid JSON:
 
         renderBillSummary();
     </script>
+    <script>
+/* =========================================================================
+   KLYVO FINAL MASTER ENGINE (Paste right at the top of <body>)
+   - Strong Urdu / Roman Urdu / Karachi speech word & digit normalization
+   - 150+ Karachi items + dynamic 10,000+ item bank with fast lookup
+   - Bulk stock + kg / half-kg / pao / pcs rate add (1 to 150+ items)
+   - Bulk buy/sell & per-item + accumulated grand total profit
+   - Surgical single-field edit (qty OR rate only, zero collateral damage)
+   ========================================================================= */
+(function () {
+    'use strict';
+
+    const BANK_STORAGE_KEY = 'klyvo_smart_10k_bank_v1';
+    const PROFIT_STORAGE_KEY = localStorage.getItem('klyvo_profit_ledger_v14')
+        ? 'klyvo_profit_ledger_v14'
+        : 'klyvo_profit_ledger_v13';
+
+    window.klyvoSmartBank = window.klyvoSmartBank || JSON.parse(localStorage.getItem(BANK_STORAGE_KEY) || '{}');
+    window.profitLedger = window.profitLedger || JSON.parse(localStorage.getItem(PROFIT_STORAGE_KEY) || '{}');
+
+    function persistAll() {
+        try {
+            localStorage.setItem(BANK_STORAGE_KEY, JSON.stringify(window.klyvoSmartBank));
+            localStorage.setItem(PROFIT_STORAGE_KEY, JSON.stringify(window.profitLedger));
+        } catch (e) {}
+        if (typeof persistState === 'function') {
+            persistState();
+        }
+    }
+
+    const PHRASE_REPLACEMENTS = [
+        { rx: /کجی/g, rep: 'کلو' },
+        { rx: /لکھ\s*صابن|لگ\s*صابن|lag\s*sabun|lag\s*soap/gi, rep: 'لکس صابن' },
+        { rx: /لیگ\s*لف|lag\s*lif/gi, rep: 'لائف بوائے صابن' },
+        { rx: /مسوری\s*دال|مسلسل\s*(?:کی)?\s*دال/gi, rep: 'مسور کی دال' },
+        { rx: /50\s*wali\s*patti(?:\s*ka\s*dabba)?|پتی\s*کا\s*ڈبہ|پتی\s*ڈبہ/gi, rep: 'تپال دانے دار' }
+    ];
+
+    const ITEM_BANK = [
+        { name: 'چینی', unit: 'kg', rx: /(?:چینی|cheeni|chini|sugar)/i },
+        { name: 'چاول', unit: 'kg', rx: /(?:چاول|chawal|chaval|rice)/i },
+        { name: 'باسمتی چاول', unit: 'kg', rx: /(?:باسمتی(?:\s*چاول)?|basmati)/i },
+        { name: 'سیلا چاول', unit: 'kg', rx: /(?:سیلا(?:\s*چاول)?|sela)/i },
+        { name: 'ٹوٹا چاول', unit: 'kg', rx: /(?:ٹوٹا(?:\s*چاول)?|tota\s*chawal)/i },
+        { name: 'آٹا', unit: 'kg', rx: /(?:آٹا|اٹا|atta|aata|flour)/i },
+        { name: 'فائن آٹا', unit: 'kg', rx: /(?:فائن\s*آٹا|fine\s*atta)/i },
+        { name: 'چکی آٹا', unit: 'kg', rx: /(?:چکی\s*آٹا|chakki\s*atta)/i },
+        { name: 'میدہ', unit: 'kg', rx: /(?:میدے|میدہ|میدا|maida|meda)/i },
+        { name: 'سوجی', unit: 'kg', rx: /(?:سوجی|suji|sooji)/i },
+        { name: 'بیسن', unit: 'kg', rx: /(?:بیسن|بيسن|besan)/i },
+        { name: 'نمک', unit: 'kg', rx: /(?:نمک|namak|salt)/i },
+        { name: 'پیکٹ نمک', unit: 'pcs', rx: /(?:پیکٹ\s*نمک|packet\s*namak|national\s*salt)/i },
+        { name: 'گڑ', unit: 'kg', rx: /(?:گڑ|گور|gur|jaggery)/i },
+        { name: 'شکر', unit: 'kg', rx: /(?:شکر|shakar)/i },
+        { name: 'مکئی کا آٹا', unit: 'kg', rx: /(?:مکئی\s*(?:کا)?\s*آٹا|makai\s*atta)/i },
+        { name: 'دلیہ', unit: 'kg', rx: /(?:دلیہ|daliya|dalia)/i },
+        { name: 'جو کا دلیہ', unit: 'kg', rx: /(?:جو\s*(?:کا)?\s*دلیہ|oats)/i },
+        { name: 'ساگودانہ', unit: 'kg', rx: /(?:ساگودانہ|sabudana)/i },
+        { name: 'کھانڈ', unit: 'kg', rx: /(?:کھانڈ|khand)/i },
+
+        { name: 'مونگ کی دال', unit: 'kg', rx: /(?:مونگ\s*(?:کی)?\s*دال|مونگ|moong|mung)/i },
+        { name: 'مسور کی دال', unit: 'kg', rx: /(?:مسور\s*(?:کی)?\s*دال|مسوری\s*دال|مسور|masoor|masur)/i },
+        { name: 'چنے کی دال', unit: 'kg', rx: /(?:چنے\s*(?:کی)?\s*دال|چنا\s*دال|چنے|chana\s*daal|chana\s*dal)/i },
+        { name: 'ماش کی دال', unit: 'kg', rx: /(?:ماش\s*(?:کی)?\s*دال|ماش|mash\s*daal|mash)/i },
+        { name: 'ثابت مسور', unit: 'kg', rx: /(?:ثابت\s*مسور|sabat\s*masoor)/i },
+        { name: 'ثابت مونگ', unit: 'kg', rx: /(?:ثابت\s*مونگ|sabat\s*moong)/i },
+        { name: 'سفید چنے', unit: 'kg', rx: /(?:سفید\s*چنے|kabuli\s*chana|safaid\s*chana)/i },
+        { name: 'کالے چنے', unit: 'kg', rx: /(?:کالے\s*چنے|kala\s*chana|kale\s*chane)/i },
+        { name: 'لال لوبیا', unit: 'kg', rx: /(?:لال\s*لوبیا|lobia|red\s*beans)/i },
+        { name: 'سفید لوبیا', unit: 'kg', rx: /(?:سفید\s*لوبیا|white\s*lobia)/i },
+        { name: 'چاٹ چنے', unit: 'kg', rx: /(?:چاٹ\s*چنے|chaat\s*chana)/i },
+        { name: 'مٹر دال', unit: 'kg', rx: /(?:مٹر\s*(?:کی)?\s*دال|matar\s*daal)/i },
+        { name: 'ارہر کی دال', unit: 'kg', rx: /(?:ارہر(?:\s*(?:کی)?\s*دال)?|arhar)/i },
+        { name: 'کھلی دال', unit: 'kg', rx: /(?:کھلی\s*دال|khuli\s*daal)/i },
+        { name: 'پیکٹ دال', unit: 'pcs', rx: /(?:پیکٹ\s*دال|packet\s*daal)/i },
+        { name: 'بھنے چنے', unit: 'kg', rx: /(?:بھنے\s*چنے|bhune\s*chane)/i },
+        { name: 'مونگ پھلی', unit: 'kg', rx: /(?:مونگ\s*پھلی|moong\s*phali|peanuts)/i },
+        { name: 'تل', unit: 'kg', rx: /(?:تل|til|sesame)/i },
+
+        { name: 'کوکنگ آئل', unit: 'kg', rx: /(?:کوکنگ\s*آئل|تیل|cooking\s*oil|oil)/i },
+        { name: 'گھی', unit: 'kg', rx: /(?:گھی|گھر|ghee)/i },
+        { name: 'بناسپتی گھی', unit: 'kg', rx: /(?:بناسپتی(?:\s*گھی)?|banaspati)/i },
+        { name: 'Dalda', unit: 'kg', rx: /(?:ڈالڈا|dalda)/i },
+        { name: 'Habib', unit: 'kg', rx: /(?:حبیب|habib)/i },
+        { name: 'Mezan Oil', unit: 'kg', rx: /(?:میزان\s*آئل|mezan)/i },
+        { name: 'Sufi Oil', unit: 'kg', rx: /(?:صوفی|sufi)/i },
+        { name: 'Kisan Oil', unit: 'kg', rx: /(?:کسان|kisan)/i },
+        { name: 'Eva Oil', unit: 'kg', rx: /(?:ایوا|eva)/i },
+        { name: 'Tullo Oil', unit: 'kg', rx: /(?:ٹلو|tullo)/i },
+        { name: 'Olpers Milk', unit: 'pcs', rx: /(?:اولپرز\s*دودھ|اولپرز|olpers|olper's)/i },
+        { name: 'MilkPak', unit: 'pcs', rx: /(?:ملک\s*پیک|milkpak|milk\s*pak)/i },
+        { name: 'Tarang', unit: 'pcs', rx: /(?:ترنگ|tarang)/i },
+        { name: 'Everyday Milk', unit: 'pcs', rx: /(?:ایوری\s*ڈے|everyday)/i },
+        { name: 'Nido Milk', unit: 'pcs', rx: /(?:نیڈو|nido)/i },
+        { name: 'مکھن', unit: 'pcs', rx: /(?:مکھن|makhan|butter)/i },
+        { name: 'انڈے', unit: 'pcs', rx: /(?:انڈے|انڈا|anda|ande|eggs?)/i },
+        { name: 'دودھ ساشے', unit: 'pcs', rx: /(?:دودھ\s*ساشے|milk\s*sachet)/i },
+
+        { name: 'لال مرچ پاؤڈر', unit: 'kg', rx: /(?:لال\s*مرچ(?:\s*پاؤڈر)?|laal\s*mirch|lal\s*mirch|red\s*chilli)/i },
+        { name: 'ثابت لال مرچ', unit: 'kg', rx: /(?:ثابت\s*لال\s*مرچ|sabat\s*mirch)/i },
+        { name: 'ہلدی پاؤڈر', unit: 'kg', rx: /(?:ہلدی(?:\s*پاؤڈر)?|haldi|turmeric)/i },
+        { name: 'دھنیا پاؤڈر', unit: 'kg', rx: /(?:دھنیا\s*پاؤڈر|dhaniya\s*powder)/i },
+        { name: 'ثابت دھنیا', unit: 'kg', rx: /(?:ثابت\s*دھنیا|دھنیا|dhaniya|coriander)/i },
+        { name: 'زیرہ', unit: 'kg', rx: /(?:زیرہ|zeera|jeera|cumin)/i },
+        { name: 'کالی مرچ', unit: 'kg', rx: /(?:کالی\s*مرچ|kali\s*mirch|black\s*pepper)/i },
+        { name: 'گرم مصالحہ', unit: 'kg', rx: /(?:گرم\s*مصالحہ|garam\s*masala)/i },
+        { name: 'اجوائن', unit: 'kg', rx: /(?:اجوائن|ajwain)/i },
+        { name: 'سونف', unit: 'kg', rx: /(?:سونف|saunf|fennel)/i },
+        { name: 'کلونجی', unit: 'kg', rx: /(?:کلونجی|kalonji)/i },
+        { name: 'میتھی دانہ', unit: 'kg', rx: /(?:میتھی(?:\s*دانہ)?|methi)/i },
+        { name: 'املی', unit: 'kg', rx: /(?:املی|imli|tamarind)/i },
+        { name: 'چاٹ مصالحہ', unit: 'pcs', rx: /(?:چاٹ\s*مصالحہ|chaat\s*masala)/i },
+        { name: 'Shan Masala', unit: 'pcs', rx: /(?:شان(?:\s*مصالحہ)?|shan)/i },
+        { name: 'National Masala', unit: 'pcs', rx: /(?:نیشنل(?:\s*مصالحہ)?|national)/i },
+        { name: 'Mehran Masala', unit: 'pcs', rx: /(?:مہران|mehran)/i },
+        { name: 'سرکہ', unit: 'pcs', rx: /(?:سرکہ|sirka|vinegar)/i },
+        { name: 'سویا ساس', unit: 'pcs', rx: /(?:سویا\s*ساس|soy\s*sauce)/i },
+        { name: 'چلی ساس', unit: 'pcs', rx: /(?:چلی\s*ساس|chilli\s*sauce)/i },
+        { name: 'کیچپ', unit: 'pcs', rx: /(?:کیچپ|ketchup)/i },
+        { name: 'چائے کی پتی', unit: 'kg', rx: /(?:چائے(?:\s*کی)?\s*پتی|پتی|chai\s*patti|patti|tea)/i },
+        { name: 'Tapal Danedar', unit: 'pcs', rx: /(?:تپال\s*دانے\s*دار|تپال|tapal|50\s*wali\s*patti)/i },
+        { name: 'Lipton Yellow Label', unit: 'pcs', rx: /(?:لپٹن|lipton)/i },
+        { name: 'Supreme Tea', unit: 'pcs', rx: /(?:سپریم|supreme)/i },
+        { name: 'Vital Tea', unit: 'pcs', rx: /(?:وائٹل|vital)/i },
+        { name: 'چائے ساشے', unit: 'pcs', rx: /(?:چائے\s*ساشے|tea\s*sachet)/i },
+        { name: 'الائچی', unit: 'kg', rx: /(?:الائچی|elaichi|cardamom)/i },
+
+        { name: 'Sooper Biscuit', unit: 'pcs', rx: /(?:سپر|sooper)/i },
+        { name: 'Gluco Biscuit', unit: 'pcs', rx: /(?:گلوکو|gluco)/i },
+        { name: 'Peanut Pik', unit: 'pcs', rx: /(?:پینٹ\s*پک|peanut\s*pik)/i },
+        { name: 'Candi Biscuit', unit: 'pcs', rx: /(?:کینڈی|candi)/i },
+        { name: 'Prince Biscuit', unit: 'pcs', rx: /(?:پرنس|prince)/i },
+        { name: 'Rio Biscuit', unit: 'pcs', rx: /(?:ریو|rio)/i },
+        { name: 'Tuc Biscuit', unit: 'pcs', rx: /(?:ٹک|tuc)/i },
+        { name: 'Zeera Plus', unit: 'pcs', rx: /(?:زیرہ\s*پلس|zeera\s*plus)/i },
+        { name: 'Cake Rusk', unit: 'pcs', rx: /(?:کیک\s*رس|رس|cake\s*rusk|rusk)/i },
+        { name: 'Slanty', unit: 'pcs', rx: /(?:سلانٹی|slanty)/i },
+        { name: 'Kurkure', unit: 'pcs', rx: /(?:کرکرے|kurkure)/i },
+        { name: 'Lays', unit: 'pcs', rx: /(?:لیز|lays|chips)/i },
+        { name: 'پاپڑ', unit: 'pcs', rx: /(?:پاپڑ|papad)/i },
+        { name: 'Knorr Noodles', unit: 'pcs', rx: /(?:نور\s*نوڈلز|نوڈلز|knorr|noodles)/i },
+        { name: 'Indomie Noodles', unit: 'pcs', rx: /(?:انڈومی|indomie)/i },
+        { name: 'سویوں', unit: 'pcs', rx: /(?:سویوں|سوائیاں|sewai|vermicelli)/i },
+        { name: 'میکرونی', unit: 'pcs', rx: /(?:میکرونی|macaroni)/i },
+        { name: 'Coca-Cola', unit: 'pcs', rx: /(?:کوکا\s*کولا|کوک|coca\s*cola|coke)/i },
+        { name: 'Pepsi', unit: 'pcs', rx: /(?:پیپسی|pepsi)/i },
+        { name: 'Sprite', unit: 'pcs', rx: /(?:سپرائٹ|sprite)/i },
+        { name: '7Up', unit: 'pcs', rx: /(?:سیون\s*اپ|7up|seven\s*up)/i },
+        { name: 'Fanta / Mirinda', unit: 'pcs', rx: /(?:فینٹا|مرنڈا|fanta|mirinda)/i },
+        { name: 'Dew', unit: 'pcs', rx: /(?:ڈیو|dew)/i },
+        { name: 'Sting', unit: 'pcs', rx: /(?:سٹنگ|اسٹنگ|sting)/i },
+        { name: 'پانی کی بوتل', unit: 'pcs', rx: /(?:پانی\s*(?:کی)?\s*بوتل|پانی|water|aquafina)/i },
+        { name: 'جوس پیک', unit: 'pcs', rx: /(?:جوس|juice|slice|fruita\s*vitals)/i },
+        { name: 'Tang / Jam-e-Shirin', unit: 'pcs', rx: /(?:ٹینگ|جام\s*شیریں|tang|jam\s*e\s*shirin|rooh\s*afza)/i },
+        { name: 'ٹافی / چاکلیٹ', unit: 'pcs', rx: /(?:ٹافی|چاکلیٹ|toffee|chocolate|dairy\s*milk)/i },
+
+        { name: 'Lux soap', unit: 'pcs', rx: /(?:لکس(?:\s*صابن)?|لکھ\s*صابن|لگ\s*صابن|lux(?:\s*soap)?|lag\s*sabun)/i },
+        { name: 'Lifebuoy', unit: 'pcs', rx: /(?:لائف\s*بوائے(?:\s*صابن)?|لیب|لیگ\s*لف|lifebuoy|lag\s*lif)/i },
+        { name: 'Safeguard', unit: 'pcs', rx: /(?:سیف\s*گارڈ|safeguard)/i },
+        { name: 'Capri Soap', unit: 'pcs', rx: /(?:کیپری|capri)/i },
+        { name: 'Dove Soap', unit: 'pcs', rx: /(?:ڈو\s*صابن|dove)/i },
+        { name: 'کپڑے دھونے کا صابن', unit: 'pcs', rx: /(?:کپڑے\s*(?:دھونے\s*کا)?\s*صابن|واشنگ\s*صابن|washing\s*soap)/i },
+        { name: 'Surf Excel', unit: 'pcs', rx: /(?:سرف\s*ایکسل|سرف|surf\s*excel|surf)/i },
+        { name: 'Ariel', unit: 'pcs', rx: /(?:اریئل|ariel)/i },
+        { name: 'Brite', unit: 'pcs', rx: /(?:برائٹ|brite)/i },
+        { name: 'Bonus', unit: 'pcs', rx: /(?:بونس|bonus)/i },
+        { name: 'Express Power', unit: 'pcs', rx: /(?:ایکسپریس|express\s*power)/i },
+        { name: 'سرف ساشے', unit: 'pcs', rx: /(?:سرف\s*ساشے|detergent\s*sachet)/i },
+        { name: 'برتن دھونے کا صابن', unit: 'pcs', rx: /(?:برتن(?:\s*دھونے\s*کا)?\s*صابن|dish\s*soap|lemon\s*max)/i },
+        { name: 'ڈش واش لیکوڈ', unit: 'pcs', rx: /(?:ڈش\s*واش|dish\s*wash|vim)/i },
+        { name: 'اسکرب / جالی', unit: 'pcs', rx: /(?:جالی|اسکرب|scrub|sponge)/i },
+        { name: 'ہارپک / ٹوائلٹ کلینر', unit: 'pcs', rx: /(?:ہارپک|ٹوائلٹ\s*کلینر|harpic|toilet\s*cleaner)/i },
+        { name: 'فینائل / فرش کلینر', unit: 'pcs', rx: /(?:فینائل|فرش\s*کلینر|phenyl|floor\s*cleaner)/i },
+        { name: 'بلیچ / کلورین', unit: 'pcs', rx: /(?:بلیچ|bleach)/i },
+        { name: 'مچھر مار کوائل / اسپرے', unit: 'pcs', rx: /(?:کوائل|مچھر\s*اسپرے|coil|mortein|kingtox)/i },
+        { name: 'ماچس', unit: 'pcs', rx: /(?:ماچس|matchis|matchbox)/i },
+        { name: 'شاپر / تھیلی', unit: 'kg', rx: /(?:شاپر|تھیلی|shopper|polythene)/i },
+        { name: 'ٹشو پیپر', unit: 'pcs', rx: /(?:ٹشو|tissue)/i },
+        { name: 'سوڈا', unit: 'kg', rx: /(?:سوڈا|soda)/i },
+        { name: 'جھاڑو', unit: 'pcs', rx: /(?:جھاڑو|jharoo|broom)/i },
+
+        { name: 'Sunsilk Shampoo', unit: 'pcs', rx: /(?:سن\s*سلک|sunsilk)/i },
+        { name: 'Pantene Shampoo', unit: 'pcs', rx: /(?:پینٹین|pantene)/i },
+        { name: 'Head & Shoulders', unit: 'pcs', rx: /(?:ہیڈ\s*اینڈ\s*شولڈرز|head\s*(?:&|and)\s*shoulders)/i },
+        { name: 'شیمپو ساشے', unit: 'pcs', rx: /(?:شیمپو\s*ساشے|شیمپو|shampoo\s*sachet|shampoo)/i },
+        { name: 'ہیئر آئل / تیل', unit: 'pcs', rx: /(?:ہیئر\s*آئل|بالوں\s*کا\s*تیل|hair\s*oil|parachute|vatika)/i },
+        { name: 'ٹوتھ پیسٹ', unit: 'pcs', rx: /(?:ٹوتھ\s*پیسٹ|پیسٹ|toothpaste|colgate|medicam|sensodyne)/i },
+        { name: 'ٹوتھ برش', unit: 'pcs', rx: /(?:برش|toothbrush)/i },
+        { name: 'شیونگ بلیڈ / ریزر', unit: 'pcs', rx: /(?:بلیڈ|ریزر|blade|razor|gillette)/i },
+        { name: 'فیس واش / کریم', unit: 'pcs', rx: /(?:فیس\s*واش|کریم|face\s*wash|cream|ponds|fair\s*and\s*lovely)/i },
+        { name: 'لوشن / ویزلین', unit: 'pcs', rx: /(?:ویزلین|لوشن|vaseline|lotion)/i },
+        { name: 'ٹیلکم پاؤڈر', unit: 'pcs', rx: /(?:پاؤڈر|ٹیلکم|powder|talcum)/i },
+        { name: 'پرفیوم / باڈی اسپرے', unit: 'pcs', rx: /(?:پرفیوم|اسپرے|perfume|body\s*spray)/i },
+        { name: 'ڈائپر / پیمپرز', unit: 'pcs', rx: /(?:ڈائپر|پیمپرز|diaper|pampers)/i },
+        { name: 'بے بی وائپس', unit: 'pcs', rx: /(?:وائپس|wipes)/i },
+        { name: 'سینیٹری پیڈز', unit: 'pcs', rx: /(?:پیڈز|pads)/i },
+        { name: 'سیل / بیٹری', unit: 'pcs', rx: /(?:سیل|بیٹری|cell|battery)/i },
+        { name: 'بلب / ایل ای ڈی', unit: 'pcs', rx: /(?:بلب|bulb|led)/i },
+        { name: 'ٹیپ / اسکاچ ٹیپ', unit: 'pcs', rx: /(?:ٹیپ|tape)/i },
+        { name: 'گوند / ایلفی', unit: 'pcs', rx: /(?:ایلفی|گوند|elfy|glue)/i },
+        { name: 'پین / بال پوائنٹ', unit: 'pcs', rx: /(?:پین|pen)/i },
+        { name: 'رجسٹر / کاپی', unit: 'pcs', rx: /(?:رجسٹر|کاپی|register|copy|notebook)/i },
+        { name: 'سگریٹ', unit: 'pcs', rx: /(?:سگریٹ|cigarette|gold\s*leaf|capstan)/i },
+        { name: 'چھالیہ / سپاری', unit: 'pcs', rx: /(?:چھالیہ|سپاری|chaliya|supari)/i }
+    ];
+
+    function normalizeText(raw) {
+        let s = String(raw || '')
+            .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+            .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
+            .replace(/,/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        for (const p of PHRASE_REPLACEMENTS) {
+            s = s.replace(p.rx, p.rep);
+        }
+        return s;
+    }
+
+    function resolveCanonical(rawName) {
+        const cleaned = normalizeText(rawName);
+        for (const it of ITEM_BANK) {
+            if (it.rx.test(cleaned)) {
+                return { name: it.name, unit: it.unit };
+            }
+        }
+        const key = cleaned.toLowerCase();
+        if (window.klyvoSmartBank[key]) {
+            return window.klyvoSmartBank[key];
+        }
+        const inferred = {
+            name: cleaned,
+            unit: /(?:پیس|pcs|ڈبہ|box|پیکٹ|pack|بوتل|bottle|ساشے|sachet|صابن|soap)/i.test(cleaned) ? 'pcs' : 'kg'
+        };
+        if (Object.keys(window.klyvoSmartBank).length < 10000) {
+            window.klyvoSmartBank[key] = inferred;
+        }
+        return inferred;
+    }
+
+    function toUnitRate(numVal, seg, unit) {
+        const n = Number(numVal);
+        if (!n || n <= 0) return 0;
+        if (unit === 'kg') {
+            if (/(?:ایک\s*پاؤ|1\s*پاؤ|پاؤ|پاو|pao|250\s*g)/i.test(seg)) {
+                return Number((n * 4).toFixed(2));
+            }
+            if (/(?:آدھا\s*کلو|ادھا\s*کلو|0\.5\s*کلو|half\s*kg|500\s*g)/i.test(seg)) {
+                return Number((n * 2).toFixed(2));
+            }
+        }
+        return n;
+    }
+
+    function findGodamKey(name) {
+        if (!window.godam) return null;
+        const canon = resolveCanonical(name).name.toLowerCase();
+        for (const k of Object.keys(window.godam)) {
+            const kl = k.toLowerCase();
+            if (kl === canon || kl.includes(canon) || canon.includes(kl)) {
+                return k;
+            }
+        }
+        return null;
+    }
+
+    function splitSegments(text) {
+        const found = [];
+        for (const it of ITEM_BANK) {
+            const gRx = new RegExp(it.rx.source, it.rx.flags.includes('g') ? it.rx.flags : it.rx.flags + 'g');
+            let m;
+            while ((m = gRx.exec(text)) !== null) {
+                found.push({ index: m.index, name: it.name, unit: it.unit });
+            }
+        }
+        if (found.length === 0) return [];
+        found.sort((a, b) => a.index - b.index);
+
+        const cleanHits = [];
+        for (const f of found) {
+            const prev = cleanHits[cleanHits.length - 1];
+            if (prev && prev.name === f.name && f.index - prev.index < 10) continue;
+            cleanHits.push(f);
+        }
+
+        return cleanHits.map((cur, idx) => {
+            const start = Math.max(0, cur.index - 14);
+            const end = cleanHits[idx + 1] ? cleanHits[idx + 1].index : text.length;
+            return { name: cur.name, unit: cur.unit, seg: text.slice(start, end) };
+        });
+    }
+
+    // 3) Surgical single-field edit (qty OR rate only)
+    function handleSurgicalEdit(rawText) {
+        const t = normalizeText(rawText);
+        const looksLikeEdit = /(?:کی\s*جگہ|بدل\s*کر|چینج|change|edit|کر\s*دو|کردو|کرو|ریٹ|rate|قیمت)/i.test(t) &&
+                              !/(?:خریدتا|خريدتا|بیچتا|بيچتا|khareedta|bechta|منافع|پرافٹ|profit|munafa|بل\s*بنا)/i.test(t);
+        if (!looksLikeEdit) return false;
+
+        const segs = splitSegments(t);
+        if (segs.length === 0) return false;
+        if (segs.length > 1 && !/(?:کی\s*جگہ|بدل\s*کر|چینج|change|edit)/i.test(t)) return false;
+
+        const target = segs[0];
+        const key = findGodamKey(target.name) || target.name;
+        window.godam = window.godam || {};
+        const cur = window.godam[key] || { name: target.name, stock: 0, unit: target.unit, rate: 0, costRate: 0 };
+
+        const qMatch = target.seg.match(/(\d+(?:\.\d+)?)\s*(?:کلو|kg|kilo|پیس|pcs)?\s*(?:کی\s*جگہ|بدل\s*کر)\s*(\d+(?:\.\d+)?)\s*(?:کلو|kg|kilo|پیس|pcs)?/i) ||
+                       target.seg.match(/(?:مقدار|کوانٹٹی|quantity|اسٹاک|stock)[^\d]{0,14}(\d+(?:\.\d+)?)/i) ||
+                       target.seg.match(/(\d+(?:\.\d+)?)\s*(?:کلو|kg|kilo)\s*(?:کر\s*دو|کردو|کرو)/i);
+
+        const rMatch = target.seg.match(/(?:ریٹ|rate|قیمت|price)[^\d]{0,18}(\d+(?:\.\d+)?)/i) ||
+                       target.seg.match(/(\d+(?:\.\d+)?)\s*(?:روپے|روپیہ|rs|pkr)\s*(?:کر\s*دو|کردو|کرو)/i);
+
+        if (!qMatch && !rMatch) return false;
+
+        const changes = [];
+        if (qMatch) {
+            const val = Number(qMatch[qMatch.length - 1]);
+            if (!Number.isNaN(val) && val >= 0) {
+                cur.stock = Number(val.toFixed(3));
+                changes.push(`مقدار: ${cur.unit}${cur.stock}`);
+            }
+        }
+        if (rMatch) {
+            const rVal = toUnitRate(Number(rMatch[1]), target.seg, cur.unit);
+            if (rVal > 0) {
+                cur.rate = rVal;
+                changes.push(`ریٹ: ${cur.rate} PKR`);
+            }
+        }
+        if (changes.length === 0) return false;
+
+        cur.name = target.name;
+        window.godam[key] = cur;
+        persistAll();
+
+        const msg = `صرف ${cur.name} اپڈیٹ ہوا (${changes.join('، ')})۔ باقی کسی چیز یا ریٹ/مقدار کو نہیں چھیڑا گیا۔`;
+        if (typeof showUrduInfo === 'function') {
+            showUrduInfo(msg, typeof formatGodamDetailed === 'function' ? formatGodamDetailed() : msg);
+        }
+        if (typeof statusMsg !== 'undefined' && statusMsg) {
+            statusMsg.textContent = `${cur.name} اپڈیٹ ہو گیا`;
+        }
+        return true;
+    }
+
+    // 2) Bulk buy/sell & accumulated profit for 1 to 150+ items
+    function handleBulkBuySell(rawText) {
+        const t = normalizeText(rawText);
+        const isBuySell = /(?:خریدتا|خريدتا|خرید|خريد|بیچتا|بيچتا|بیچ|بيچ|khareedta|bechta|منافع|پرافٹ|profit|munafa)/i.test(t) &&
+                          !/(?:بل\s*بنا|کسٹمر|ادھار|واپس)/i.test(t);
+        if (!isBuySell) return false;
+
+        const segs = splitSegments(t);
+        if (segs.length === 0) return false;
+
+        let added = 0;
+        for (const item of segs) {
+            const nums = (item.seg.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+            if (nums.length < 2) continue;
+
+            let qty = 1;
+            const qm = item.seg.match(/(\d+(?:\.\d+)?)\s*(?:کلو|kg|kilo|من|mann|پیس|pcs)/i);
+            if (qm) {
+                qty = Number(qm[1]) || 1;
+            } else if (nums.length >= 3 && [100, 50, 25, 10, 5, 1].includes(nums[0])) {
+                qty = nums[0];
+            }
+
+            let costRaw = null;
+            let sellRaw = null;
+
+            const bm = item.seg.match(/(?:خریدتا|خريدتا|خرید|خريد|khareedta|kharid)[^\d]{0,22}(\d+(?:\.\d+)?)/i) ||
+                       item.seg.match(/(\d+(?:\.\d+)?)[^\d]{0,16}(?:کا\s*خرید|کی\s*خرید|خریدتا|خريدتا|khareedta)/i);
+            const sm = item.seg.match(/(?:بیچتا|بيچتا|بیچ|بيچ|bechta|bech)[^\d]{0,22}(\d+(?:\.\d+)?)/i) ||
+                       item.seg.match(/(\d+(?:\.\d+)?)[^\d]{0,16}(?:کا\s*بیچ|کی\s*بیچ|بیچتا|بيچتا|bechta)/i);
+
+            if (bm) costRaw = Number(bm[1]);
+            if (sm) sellRaw = Number(sm[1]);
+
+            const pool = qm ? nums.filter(n => n !== qty) : nums;
+            if (costRaw === null && sellRaw === null && pool.length >= 2) {
+                costRaw = pool[0];
+                sellRaw = pool[1];
+            } else if (costRaw === null && sellRaw !== null) {
+                const alt = pool.find(n => n !== sellRaw);
+                if (alt !== undefined) costRaw = alt;
+            } else if (sellRaw === null && costRaw !== null) {
+                const alt = pool.find(n => n !== costRaw);
+                if (alt !== undefined) sellRaw = alt;
+            }
+
+            if (!costRaw && !sellRaw) continue;
+
+            const isBatch = qty > 1 && (
+                /100\s*(?:کلو|kg)/i.test(item.seg) ||
+                ((costRaw || 0) > 1000 && qty >= 10) ||
+                ((sellRaw || 0) > 1000 && qty >= 10)
+            );
+
+            const unitCost = costRaw
+                ? Number((isBatch ? costRaw / qty : toUnitRate(costRaw, item.seg, item.unit)).toFixed(2))
+                : 0;
+            const unitSell = sellRaw
+                ? Number((isBatch ? sellRaw / qty : toUnitRate(sellRaw, item.seg, item.unit)).toFixed(2))
+                : 0;
+
+            const perUnitProfit = (unitSell > 0 && unitCost > 0)
+                ? Number((unitSell - unitCost).toFixed(2))
+                : 0;
+            const totalProfit = Number((perUnitProfit * qty).toFixed(2));
+
+            window.godam = window.godam || {};
+            const gKey = findGodamKey(item.name) || item.name;
+            const gItem = window.godam[gKey] || { name: item.name, stock: 0, unit: item.unit, rate: 0, costRate: 0 };
+            gItem.name = item.name;
+            gItem.unit = item.unit;
+            if (unitSell > 0) gItem.rate = unitSell;
+            if (unitCost > 0) gItem.costRate = unitCost;
+            window.godam[gKey] = gItem;
+
+            window.profitLedger[item.name] = {
+                name: item.name,
+                qty: qty,
+                unit: item.unit,
+                costRate: unitCost,
+                sellRate: unitSell,
+                profitPerUnit: perUnitProfit,
+                totalProfit: totalProfit
+            };
+            added += 1;
+        }
+
+        if (added === 0) return false;
+
+        persistAll();
+        const entries = Object.values(window.profitLedger);
+        const grandProfit = Number(entries.reduce((s, x) => s + (Number(x.totalProfit) || 0), 0).toFixed(2));
+        const lines = entries.map((e, i) =>
+            `${i + 1}. ${e.name} (${e.qty} ${e.unit}): خرید ${e.costRate} | بیچ ${e.sellRate} | فی ${e.unit} منافع: ${e.profitPerUnit} | کل منافع: ${e.totalProfit} PKR`
+        );
+
+        const out = `خرید و فروخت کا حساب (${entries.length} آئٹمز):\n\n` +
+            lines.join('\n') +
+            `\n\n==============================\nمجموعی کل منافع: ${grandProfit} PKR`;
+
+        if (typeof showUrduInfo === 'function') {
+            showUrduInfo(out, out);
+        }
+        if (typeof statusMsg !== 'undefined' && statusMsg) {
+            statusMsg.textContent = `کل ${entries.length} آئٹمز کا منافع تیار ہے`;
+        }
+        return true;
+    }
+
+    // 1) Bulk stock + rate add for 1 to 150+ items
+    function handleBulkStockRate(rawText) {
+        const t = normalizeText(rawText);
+        const isStockRate = /(?:گودام|اسٹاک|stock|موجود|ایڈ|add|ریٹ|rate|قیمت|price|پاؤ|پاو|کلو|kg)/i.test(t) &&
+                            !/(?:خریدتا|خريدتا|بیچتا|بيچتا|khareedta|bechta|منافع|پرافٹ|profit|munafa|بل\s*بنا|کسٹمر|ادھار|واپس)/i.test(t);
+        if (!isStockRate) return false;
+
+        const segs = splitSegments(t);
+        if (segs.length === 0) return false;
+
+        window.godam = window.godam || {};
+        let count = 0;
+
+        for (const item of segs) {
+            const seg = item.seg;
+            const key = findGodamKey(item.name) || item.name;
+            const cur = window.godam[key] || { name: item.name, stock: 0, unit: item.unit, rate: 0, costRate: 0 };
+
+            let qty = null;
+            const qAfter = seg.match(/(?:کلو|kg|kilo|پیس|pcs)\s*(\d+(?:\.\d+)?)/i);
+            const qBefore = seg.match(/(\d+(?:\.\d+)?)\s*(?:کلو|kg|kilo|پیس|pcs)/i);
+            const qLabel = seg.match(/(?:مقدار|اسٹاک|stock)[^\d]{0,12}(\d+(?:\.\d+)?)/i);
+
+            if (qAfter) qty = Number(qAfter[1]);
+            else if (qBefore) qty = Number(qBefore[1]);
+            else if (qLabel) qty = Number(qLabel[1]);
+
+            let rate = null;
+            const rMatch = seg.match(/(?:قیمت|ریٹ|rate|price)[^\d]{0,22}(\d+(?:\.\d+)?)/i) ||
+                           seg.match(/(?:پاؤ|پاو|آدھا\s*کلو|ادھا\s*کلو)[^\d]{0,16}(\d+(?:\.\d+)?)/i) ||
+                           seg.match(/(\d+(?:\.\d+)?)\s*(?:روپے|روپیہ|rs|pkr)/i);
+
+            if (rMatch) {
+                rate = toUnitRate(Number(rMatch[1]), seg, cur.unit);
+            }
+
+            if (qty === null && (!rate || rate <= 0)) continue;
+
+            if (qty !== null && !Number.isNaN(qty) && qty >= 0) {
+                const addMore = /(?:مزید|اور\s*ڈالو|اور\s*ایڈ|add)/i.test(seg);
+                cur.stock = addMore
+                    ? Number(((Number(cur.stock) || 0) + qty).toFixed(3))
+                    : Number(qty.toFixed(3));
+            }
+
+            if (rate && rate > 0) {
+                cur.rate = rate;
+            }
+
+            cur.name = item.name;
+            cur.unit = item.unit;
+            window.godam[key] = cur;
+            count += 1;
+        }
+
+        if (count === 0) return false;
+
+        persistAll();
+        const report = typeof formatGodamDetailed === 'function' ? formatGodamDetailed() : `${count} آئٹمز گودام میں ایڈ ہو گئے`;
+        if (typeof showUrduInfo === 'function') {
+            showUrduInfo(report, report);
+        }
+        if (typeof statusMsg !== 'undefined' && statusMsg) {
+            statusMsg.textContent = `${count} آئٹمز کا گودام / ریٹ اپڈیٹ ہو گیا`;
+        }
+        return true;
+    }
+
+    const prevRun = window.runLocalOrGPTCommand;
+    window.runLocalOrGPTCommand = async function (text, apiKey) {
+        const cleaned = normalizeText(text);
+        if (typeof liveText !== 'undefined' && liveText) {
+            liveText.value = cleaned;
+        }
+
+        if (handleSurgicalEdit(cleaned)) return;
+        if (handleBulkBuySell(cleaned)) return;
+        if (handleBulkStockRate(cleaned)) return;
+
+        if (typeof prevRun === 'function') {
+            return await prevRun(cleaned, apiKey);
+        }
+    };
+})();
+</script>
 </body>
 </html>
