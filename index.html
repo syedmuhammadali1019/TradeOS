@@ -146,7 +146,7 @@
             padding: 10px 14px;
             font-size: 13px;
             white-space: pre-line;
-            max-height: 280px;
+            max-height: 360px;
             overflow-y: auto;
         }
 
@@ -373,11 +373,12 @@
         const saveBtn = document.getElementById('saveBtn');
 
         const STORAGE_KEYS = {
-            SHOP_NAME: 'klyvo_shop_name_v13',
-            INVENTORY: 'klyvo_inventory_v13',
-            UDHAAR: 'klyvo_udhaar_v13',
-            BILLS: 'klyvo_bills_v13',
-            BILL_SEQ: 'klyvo_bill_seq_v13'
+            SHOP_NAME: 'klyvo_shop_name_v14',
+            INVENTORY: 'klyvo_inventory_v14',
+            PROFIT_LEDGER: 'klyvo_profit_ledger_v14',
+            UDHAAR: 'klyvo_udhaar_v14',
+            BILLS: 'klyvo_bills_v14',
+            BILL_SEQ: 'klyvo_bill_seq_v14'
         };
 
         const BRAND_CATALOG = [
@@ -404,21 +405,28 @@
         ];
 
         const KNOWN_ITEMS = [
-            { name: 'چینی', unit: 'kg', patterns: [/چینی/i, /cheeni/i, /sugar/i] },
-            { name: 'چاول', unit: 'kg', patterns: [/چاول/i, /chawal/i, /rice/i] },
-            { name: 'گھی', unit: 'kg', patterns: [/گھی/i, /ghee/i] },
+            { name: 'چینی', canonical: 'چینی', unit: 'kg', patterns: [/چینی/i, /cheeni/i, /sugar/i] },
+            { name: 'چاول', canonical: 'چاول', unit: 'kg', patterns: [/چاول/i, /chawal/i, /rice/i] },
+            { name: 'گھی', canonical: 'گھی', unit: 'kg', patterns: [/گھی|گھر/i, /ghee/i] },
             { name: 'میدہ', canonical: 'میدہ', unit: 'kg', patterns: [/میدے|میدہ|میدا/i, /maida/i] },
-            { name: 'سوجی', unit: 'kg', patterns: [/سوجی/i, /suji|sooji/i] },
-            { name: 'مونگ کی دال', unit: 'kg', patterns: [/مونگ\s*(?:کی)?\s*دال|مونگ/i, /moong/i] },
-            { name: 'مسور کی دال', unit: 'kg', patterns: [/مسور\s*(?:کی)?\s*دال|مسوری\s*دال|مسور|مسلسل\s*(?:کی)?\s*دال/i, /masoor/i] },
-            { name: 'آٹا', unit: 'kg', patterns: [/آٹا|اٹا/i, /atta|flour/i] },
-            { name: 'کوکنگ آئل', unit: 'kg', patterns: [/کوکنگ\s*آئل|تیل/i, /cooking\s*oil|oil/i] },
-            { name: 'Lifebuoy', unit: 'pcs', patterns: [/لائف\s*بوائے(?:\s*صابن)?|لیب|لیگ\s*لف/i, /lifebuoy|lag\s*lif/i] },
-            { name: 'Lux soap', unit: 'pcs', patterns: [/لکس(?:\s*صابن)?|لکھ\s*صابن|لگ\s*صابن/i, /lux(?:\s*soap)?|lag\s*sabun/i] }
+            { name: 'سوجی', canonical: 'سوجی', unit: 'kg', patterns: [/سوجی/i, /suji|sooji/i] },
+            { name: 'مونگ کی دال', canonical: 'مونگ کی دال', unit: 'kg', patterns: [/مونگ\s*(?:کی)?\s*دال|مونگ/i, /moong/i] },
+            { name: 'مسور کی دال', canonical: 'مسور کی دال', unit: 'kg', patterns: [/مسور\s*(?:کی)?\s*دال|مسوری\s*دال|مسور|مسلسل\s*(?:کی)?\s*دال/i, /masoor/i] },
+            { name: 'آٹا', canonical: 'آٹا', unit: 'kg', patterns: [/آٹا|اٹا/i, /atta|flour/i] },
+            { name: 'کوکنگ آئل', canonical: 'کوکنگ آئل', unit: 'kg', patterns: [/کوکنگ\s*آئل|تیل/i, /cooking\s*oil|oil/i] },
+            { name: 'چنے کی دال', canonical: 'چنے کی دال', unit: 'kg', patterns: [/چنے\s*(?:کی)?\s*دال|چنا\s*دال|چنے/i, /chana\s*daal|chana/i] },
+            { name: 'بیسن', canonical: 'بیسن', unit: 'kg', patterns: [/بیسن|بيسن/i, /besan/i] },
+            { name: 'نمک', canonical: 'نمک', unit: 'kg', patterns: [/نمک/i, /namak|salt/i] },
+            { name: 'گڑ', canonical: 'گڑ', unit: 'kg', patterns: [/گڑ|گور/i, /gur|jaggery/i] },
+            { name: 'شکر', canonical: 'شکر', unit: 'kg', patterns: [/شکر/i, /shakar/i] },
+            { name: 'ثابت دھنیا', canonical: 'ثابت دھنیا', unit: 'kg', patterns: [/ثابت\s*دھنیا|دھنیا/i, /dhaniya|coriander/i] },
+            { name: 'Lifebuoy', canonical: 'Lifebuoy', unit: 'pcs', patterns: [/لائف\s*بوائے(?:\s*صابن)?|لیب|لیگ\s*لف/i, /lifebuoy|lag\s*lif/i] },
+            { name: 'Lux soap', canonical: 'Lux soap', unit: 'pcs', patterns: [/لکس(?:\s*صابن)?|لکھ\s*صابن|لگ\s*صابن/i, /lux(?:\s*soap)?|lag\s*sabun/i] }
         ];
 
         function sanitizeTranscriptText(raw) {
             return String(raw || '')
+                .replace(/کجی/g, 'کلو')
                 .replace(/لکھ\s*صابن|لگ\s*صابن/g, 'لکس صابن')
                 .replace(/لیگ\s*لف/g, 'لائف بوائے')
                 .replace(/مسوری\s*دال/g, 'مسور کی دال');
@@ -470,6 +478,9 @@
             if (String(rateBasis).toLowerCase() === 'pao' && String(unit).toLowerCase() === 'kg') {
                 return Number((r * 4).toFixed(2));
             }
+            if (String(rateBasis).toLowerCase() === 'half_kg' && String(unit).toLowerCase() === 'kg') {
+                return Number((r * 2).toFixed(2));
+            }
             return r;
         }
 
@@ -485,6 +496,7 @@
 
         let shopName = localStorage.getItem(STORAGE_KEYS.SHOP_NAME) || '';
         let godam = JSON.parse(localStorage.getItem(STORAGE_KEYS.INVENTORY) || '{}');
+        let profitLedger = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROFIT_LEDGER) || '{}');
         let udhaarLedger = JSON.parse(localStorage.getItem(STORAGE_KEYS.UDHAAR) || '{}');
         let savedBills = JSON.parse(localStorage.getItem(STORAGE_KEYS.BILLS) || '[]');
         let billSeq = Number(localStorage.getItem(STORAGE_KEYS.BILL_SEQ) || '0') || 0;
@@ -517,6 +529,7 @@
         function persistState() {
             localStorage.setItem(STORAGE_KEYS.SHOP_NAME, shopName);
             localStorage.setItem(STORAGE_KEYS.INVENTORY, JSON.stringify(godam));
+            localStorage.setItem(STORAGE_KEYS.PROFIT_LEDGER, JSON.stringify(profitLedger));
             localStorage.setItem(STORAGE_KEYS.UDHAAR, JSON.stringify(udhaarLedger));
             localStorage.setItem(STORAGE_KEYS.BILLS, JSON.stringify(savedBills));
             localStorage.setItem(STORAGE_KEYS.BILL_SEQ, String(billSeq));
@@ -707,11 +720,10 @@
                 .trim();
         }
 
-        // Parse multi-item godam stock list cleanly without zeroing items whose quantity wasn't clearly stated
         function parseGodamStockList(rawText) {
             const t = normalizeDigitsAndKarachiText(rawText);
             const isStockStatement = /(گودام|اسٹاک|stock|موجود\s*ہے|پڑا\s*ہے|رکھا\s*ہے|کوانٹٹی|quantity)/i.test(t) &&
-                                     !/(بل\s*بنا|کسٹمر|ادھار|واپس|پرافٹ|منافع)/i.test(t);
+                                     !/(بل\s*بنا|کسٹمر|ادھار|واپس|پرافٹ|منافع|خرید|بیچ)/i.test(t);
             if (!isStockStatement) return null;
 
             const updates = [];
@@ -756,7 +768,6 @@
             return updates.length > 0 ? updates : null;
         }
 
-        // Parse single or multiple item rate/price updates without ever zeroing existing stock
         function parseRateOnlyUpdates(rawText) {
             const t = normalizeDigitsAndKarachiText(rawText);
             const hasRateWord = /(ریٹ|rate|قیمت|qeemat|price)/i.test(t);
@@ -810,64 +821,102 @@
             return mentionsAllBills && hasDeleteVerb;
         }
 
-        function extractRateAndProfitFromText(rawText) {
+        // Parse 1 or MANY items (3, 5, 10, 12, 15+) in a single buy/sell/profit statement
+        function parseMultiItemRateProfit(rawText) {
             const t = normalizeDigitsAndKarachiText(rawText);
             const hasBuyOrSell = /(خرید|خريد|بیچ|بيع|پرافٹ|منافع|khareed|kharid|bech|profit|munafa)/i.test(t);
             const isBillRequest = /(bill|بل\s*بنا|بل\s*میں|کسٹمر|customer|ادھار|udhaar|واپس|return|کینسل|cancel)/i.test(t);
             if (!hasBuyOrSell || isBillRequest) return null;
 
-            const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number);
-            if (nums.length < 2) return null;
-
-            let itemName = 'چینی';
+            const matches = [];
             for (const ki of KNOWN_ITEMS) {
-                if (ki.patterns.some(rx => rx.test(t))) {
-                    itemName = ki.canonical || ki.name;
-                    break;
+                const canon = ki.canonical || ki.name;
+                for (const rx of ki.patterns) {
+                    const globalRx = new RegExp(rx.source, rx.flags.includes('g') ? rx.flags : rx.flags + 'g');
+                    let m;
+                    while ((m = globalRx.exec(t)) !== null) {
+                        matches.push({
+                            index: m.index,
+                            length: m[0].length,
+                            name: canon,
+                            unit: ki.unit || 'kg'
+                        });
+                    }
+                    if (matches.some(x => x.name === canon)) break;
                 }
             }
 
-            let qty = 1;
-            let costTotal = null;
-            let sellTotal = null;
+            if (matches.length === 0) return null;
+            matches.sort((a, b) => a.index - b.index);
 
-            const qtyMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:کلو|किलो|kg|kilo|من|mann)/i);
-            if (qtyMatch) {
-                qty = Number(qtyMatch[1]) || 1;
-            }
+            const results = [];
+            for (let i = 0; i < matches.length; i++) {
+                const cur = matches[i];
+                const next = matches[i + 1];
+                const start = Math.max(0, cur.index - 10);
+                const end = next ? next.index : t.length;
+                const seg = t.slice(start, end);
 
-            const buyMatch = t.match(/(?:خرید|خريد|khareed|kharid)[^\d]{0,20}(\d+(?:\.\d+)?)/i) ||
-                             t.match(/(\d+(?:\.\d+)?)[^\d]{0,20}(?:کی\s*خرید|خرید\s*رہا|خريد\s*رہا|khareed|kharid)/i);
-            const sellMatch = t.match(/(?:بیچ|بيع|bech)[^\d]{0,20}(\d+(?:\.\d+)?)/i) ||
-                              t.match(/(\d+(?:\.\d+)?)[^\d]{0,20}(?:کی\s*بیچ|بیچ\s*رہا|بيع\s*رہا|bech)/i);
+                const nums = (seg.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+                if (nums.length === 0) continue;
 
-            if (buyMatch) costTotal = Number(buyMatch[1]);
-            if (sellMatch) sellTotal = Number(sellMatch[1]);
-
-            if (!costTotal && !sellTotal) {
-                const remaining = nums.filter(n => n !== qty);
-                if (remaining.length >= 2) {
-                    costTotal = remaining[0];
-                    sellTotal = remaining[1];
-                } else if (remaining.length === 1) {
-                    sellTotal = remaining[0];
+                let qty = 1;
+                const qtyMatch = seg.match(/(\d+(?:\.\d+)?)\s*(?:کلو|किलो|kg|kilo|من|mann)/i);
+                if (qtyMatch) {
+                    qty = Number(qtyMatch[1]) || 1;
+                } else if (nums.length >= 3 && (nums[0] === 100 || nums[0] === 50 || nums[0] === 10 || nums[0] === 1)) {
+                    qty = nums[0];
                 }
+
+                let costRaw = null;
+                let sellRaw = null;
+
+                const buyMatch = seg.match(/(?:خرید|خريد|khareed|kharid)[^\d]{0,24}(\d+(?:\.\d+)?)/i) ||
+                                 seg.match(/(\d+(?:\.\d+)?)[^\d]{0,16}(?:کی\s*خرید|خرید\s*رہا|خريد\s*رہا|khareed|kharid)/i);
+                const sellMatch = seg.match(/(?:بیچ|بيع|bech)[^\d]{0,24}(\d+(?:\.\d+)?)/i) ||
+                                  seg.match(/(\d+(?:\.\d+)?)[^\d]{0,16}(?:کی\s*بیچ|بیچ\s*رہا|بيع\s*رہا|bech)/i);
+
+                if (buyMatch) costRaw = Number(buyMatch[1]);
+                if (sellMatch) sellRaw = Number(sellMatch[1]);
+
+                const nonQtyNums = qtyMatch ? nums.filter(n => n !== qty) : nums;
+                if (costRaw === null && sellRaw === null && nonQtyNums.length >= 2) {
+                    costRaw = nonQtyNums[0];
+                    sellRaw = nonQtyNums[1];
+                } else if (costRaw === null && nonQtyNums.length >= 1 && sellRaw !== null) {
+                    const other = nonQtyNums.find(n => n !== sellRaw);
+                    if (other !== undefined) costRaw = other;
+                } else if (sellRaw === null && nonQtyNums.length >= 1 && costRaw !== null) {
+                    const other = nonQtyNums.find(n => n !== costRaw);
+                    if (other !== undefined) sellRaw = other;
+                }
+
+                // If user gave total price for a multi-kg batch (e.g. 100 kg = 24000, 47000), divide by qty to get per-kg rate
+                const isBatchPrice = qty > 1 && (
+                    /100\s*(?:کلو|kg)/i.test(seg) ||
+                    (costRaw !== null && costRaw > 1000 && qty >= 10) ||
+                    (sellRaw !== null && sellRaw > 1000 && qty >= 10)
+                );
+
+                const costRate = costRaw !== null
+                    ? Number((isBatchPrice ? costRaw / qty : costRaw).toFixed(2))
+                    : null;
+                const sellRate = sellRaw !== null
+                    ? Number((isBatchPrice ? sellRaw / qty : sellRaw).toFixed(2))
+                    : null;
+
+                results.push({
+                    name: cur.name,
+                    brand: '',
+                    qty,
+                    unit: cur.unit,
+                    cost_rate: costRate,
+                    rate: sellRate,
+                    rate_basis: 'per_kg'
+                });
             }
 
-            if (!costTotal && !sellTotal) return null;
-
-            const costRate = costTotal ? Number((costTotal / qty).toFixed(2)) : null;
-            const sellRate = sellTotal ? Number((sellTotal / qty).toFixed(2)) : null;
-
-            return {
-                name: itemName,
-                qty,
-                unit: 'kg',
-                costRate,
-                sellRate,
-                costTotal,
-                sellTotal
-            };
+            return results.length > 0 ? results : null;
         }
 
         function extractBillLookup(rawText) {
@@ -895,6 +944,14 @@
         async function runLocalOrGPTCommand(text, apiKey) {
             const cleanText = sanitizeTranscriptText(text);
             liveText.value = cleanText;
+
+            const multiProfitItems = parseMultiItemRateProfit(cleanText);
+            if (multiProfitItems && multiProfitItems.length > 0) {
+                hideAlert();
+                hideInfo();
+                applyRateAndProfitSetup(multiProfitItems);
+                return;
+            }
 
             const localStockList = parseGodamStockList(cleanText);
             if (localStockList && localStockList.length > 0) {
@@ -977,7 +1034,7 @@
                 fd.append('file', blob, 'speech.webm');
                 fd.append('model', 'whisper-1');
                 fd.append('language', 'ur');
-                fd.append('prompt', 'KLYVO دکان کا حساب، بل نمبر، چینی، چاول، گھی، میدہ، سوجی، مونگ کی دال، مسور کی دال، لکس صابن، لائف بوائے صابن، سرف ایکسل، ڈالڈا، کوکنگ آئل، آٹا، ایک پاؤ، کلو، ریٹ، قیمت، خریدتا ہوں، بیچتا ہوں، پرافٹ، گودام، ادھار۔');
+                fd.append('prompt', 'KLYVO دکان کا حساب، بل نمبر، چینی، چاول، گھی، میدہ، سوجی، مونگ کی دال، مسور کی دال، چنے کی دال، بیسن، نمک، گڑ، شکر، ثابت دھنیا، لکس صابن، لائف بوائے صابن، سرف ایکسل، ڈالڈا، کوکنگ آئل، آٹا، 100 کلو، ایک پاؤ، آدھا کلو، کلو، ریٹ، قیمت، خریدتا ہوں، بیچتا ہوں، پرافٹ، منافع، گودام، ادھار۔');
 
                 const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
                     method: 'POST',
@@ -1010,6 +1067,7 @@
             const memorySnapshot = {
                 shopName,
                 godam,
+                profitLedger,
                 udhaarCustomers: Object.keys(udhaarLedger),
                 savedBillsCount: savedBills.length,
                 savedBillSummaries: savedBills.map(b => ({ billNumber: b.billNumber, customerName: b.customerName, total: b.total, date: b.date })),
@@ -1019,15 +1077,10 @@
 
             const systemPrompt = `You are KLYVO AI assistant for a Pakistani retail shop (including Karachi slang & Roman Urdu/Urdu).
 CRITICAL RULES:
-1. BRAND & ITEM NAME ACCURACY:
-   - "Lux soap" (NEVER "Lag sabun" or "لکھ صابن"), "Lifebuoy" (NEVER "Lab" or "Lag Lif"), "میدہ", "سوجی", "مسور کی دال", "مونگ کی دال", "چینی", "چاول", "گھی".
-2. RATE UPDATE WITHOUT ZEROING STOCK:
-   - Whenever the user states or changes rate(s)/price(s) of item(s) (e.g., "لکس صابن کی قیمت ہے 90 روپے" or "میدے کا ریٹ 80 روپے"), use intent="godam_update" with mode="rate_only" and qty=null—NEVER set stock/qty to 0 and NEVER touch other items!
-3. STOCK UPDATE ONLY WHEN QUANTITY IS EXPLICIT:
-   - Only set/add stock if a specific quantity is clearly stated for that item. Never zero out existing items.
-4. SAFE DELETE VS VIEW / ADD INTENT:
-   - Never delete bills when user asks to send/show/view/add bills.
-5. Write ALL alerts in "missing_alerts" in clean URDU SCRIPT (اُردو).
+1. Extract EVERY SINGLE ITEM mentioned by the user—never stop at 1 item or default to چینی when other items like بیسن، نمک، گڑ، چاول، گھی، میدہ، سوجی are spoken.
+2. If user says "100 کلو 24000 کا خریدتا ہوں، 47000 کا بیچتا ہوں", convert total batch price to per-kg rate by dividing by qty (e.g., 24000/100 = 240 per kg, 47000/100 = 470 per kg).
+3. Never zero out existing stock when updating rates or profit.
+4. Write ALL alerts in "missing_alerts" in clean URDU SCRIPT (اُردو).
 
 Stored memory: ${JSON.stringify(memorySnapshot)}
 
@@ -1045,7 +1098,7 @@ Return ONLY valid JSON:
   "udhaar_amount": number or null,
   "search_item": "string or null",
   "rate_setup_items": [
-    { "name": "string", "brand": "string", "qty": number, "unit": "kg" | "pcs", "cost_rate": number or null, "rate": number or null, "rate_basis": "per_kg" | "pao" }
+    { "name": "string", "brand": "string", "qty": number, "unit": "kg" | "pcs", "cost_rate": number or null, "rate": number or null, "rate_basis": "per_kg" | "pao" | "half_kg" }
   ],
   "udhaar_edit": {
     "customer_name": "string",
@@ -1053,10 +1106,10 @@ Return ONLY valid JSON:
     "new_remaining_udhaar": number or null
   },
   "godam_updates": [
-    { "name": "string", "brand": "string", "qty": number or null, "unit": "kg" | "pcs", "rate": number or null, "rate_basis": "per_kg" | "pao", "cost_rate": number or null, "mode": "rate_only" | "set" | "add" | "subtract" | "delete" }
+    { "name": "string", "brand": "string", "qty": number or null, "unit": "kg" | "pcs", "rate": number or null, "rate_basis": "per_kg" | "pao" | "half_kg", "cost_rate": number or null, "mode": "rate_only" | "set" | "add" | "subtract" | "delete" }
   ],
   "bill_items": [
-    { "name": "string", "brand": "string", "qty_display": "string", "qty": number, "unit": "kg" | "pcs", "rate": number or null, "rate_basis": "per_kg" | "pao", "cost_rate": number or null }
+    { "name": "string", "brand": "string", "qty_display": "string", "qty": number, "unit": "kg" | "pcs", "rate": number or null, "rate_basis": "per_kg" | "pao" | "half_kg", "cost_rate": number or null }
   ],
   "modify_action": {
     "customer_name": "string or null",
@@ -1091,13 +1144,7 @@ Return ONLY valid JSON:
                 const parsed = JSON.parse(data.choices[0].message.content);
 
                 if (parsed.intent === 'delete_all_bills' && !isExplicitDeleteAllBillsIntent(text)) {
-                    if (/send|dikhao|bhejo|nikalo|show|view|list/i.test(text) && /bill|بل/i.test(text)) {
-                        parsed.intent = 'all_bills_detailed';
-                    } else if (/add|daal|lagao|shamil/i.test(text) && /bill|بل/i.test(text)) {
-                        parsed.intent = 'bill_add';
-                    } else {
-                        parsed.intent = 'all_bills_detailed';
-                    }
+                    parsed.intent = 'all_bills_detailed';
                 }
 
                 const billLookup = extractBillLookup(text);
@@ -1112,18 +1159,10 @@ Return ONLY valid JSON:
                     parsed.missing_alerts = [];
                 }
 
-                const fallbackRate = extractRateAndProfitFromText(text);
-                if (fallbackRate && (!parsed.bill_items || parsed.bill_items.length === 0) && parsed.intent !== 'profit_report') {
+                const fallbackMulti = parseMultiItemRateProfit(text);
+                if (fallbackMulti && fallbackMulti.length > 0 && parsed.intent !== 'profit_report') {
                     parsed.intent = 'rate_profit_setup';
-                    parsed.rate_setup_items = [{
-                        name: fallbackRate.name,
-                        brand: '',
-                        qty: fallbackRate.qty,
-                        unit: fallbackRate.unit,
-                        cost_rate: fallbackRate.costRate,
-                        rate: fallbackRate.sellRate,
-                        rate_basis: 'per_kg'
-                    }];
+                    parsed.rate_setup_items = fallbackMulti;
                     parsed.missing_alerts = [];
                 }
 
@@ -1134,17 +1173,18 @@ Return ONLY valid JSON:
             }
         }
 
+        // Accumulates and displays ALL items' buy/sell rates and profits without resetting previous items
         function applyRateAndProfitSetup(itemsList) {
-            const lines = [];
             (itemsList || []).forEach(u => {
                 const canonName = normalizeBrandItemName(u.name, u.brand);
+                if (!canonName) return;
                 const brandVal = detectBrandName(u.name, u.brand);
                 const existingKey = findGodamKey(canonName);
                 const key = existingKey || canonName;
                 const unit = u.unit || 'kg';
                 const qty = Number(u.qty) || 1;
 
-                const existing = godam[key] || {
+                const existingGodam = godam[key] || {
                     name: canonName,
                     brand: brandVal,
                     stock: 0,
@@ -1153,46 +1193,64 @@ Return ONLY valid JSON:
                     costRate: 0
                 };
 
-                existing.name = canonName;
-                if (brandVal) existing.brand = brandVal;
-                if (u.unit) existing.unit = unit;
+                const prevLedger = profitLedger[canonName] || {
+                    name: canonName,
+                    qty: qty,
+                    unit: unit,
+                    costRate: existingGodam.costRate || 0,
+                    sellRate: existingGodam.rate || 0,
+                    profitPerUnit: 0,
+                    totalProfit: 0
+                };
 
-                const perKgSell = toPerKgRate(u.rate, u.rate_basis, existing.unit);
-                const perKgCost = toPerKgRate(u.cost_rate, u.rate_basis, existing.unit);
+                const perKgSell = u.rate !== null && u.rate !== undefined && Number(u.rate) > 0
+                    ? toPerKgRate(u.rate, u.rate_basis, unit)
+                    : (Number(prevLedger.sellRate) || Number(existingGodam.rate) || 0);
 
-                if (perKgSell > 0) existing.rate = perKgSell;
-                if (perKgCost > 0) existing.costRate = perKgCost;
+                const perKgCost = u.cost_rate !== null && u.cost_rate !== undefined && Number(u.cost_rate) > 0
+                    ? toPerKgRate(u.cost_rate, u.rate_basis, unit)
+                    : (Number(prevLedger.costRate) || Number(existingGodam.costRate) || 0);
 
-                godam[key] = existing;
-
-                const sellRate = Number(existing.rate) || 0;
-                const costRate = Number(existing.costRate) || 0;
-                const profitPerUnit = (sellRate > 0 && costRate > 0)
-                    ? Number((sellRate - costRate).toFixed(2))
+                const profitPerUnit = (perKgSell > 0 && perKgCost > 0)
+                    ? Number((perKgSell - perKgCost).toFixed(2))
                     : 0;
-                const profitForQty = Number((profitPerUnit * qty).toFixed(2));
-                const profitPerPao = (existing.unit === 'kg' && profitPerUnit > 0)
-                    ? Number((profitPerUnit / 4).toFixed(2))
-                    : null;
+                const totalProfit = Number((profitPerUnit * qty).toFixed(2));
 
-                let itemSummary = `• ${existing.name} (${qty} ${existing.unit} کا حساب): خرید ریٹ ${costRate} PKR/${existing.unit} | بیچ ریٹ ${sellRate} PKR/${existing.unit}`;
-                if (sellRate > 0 && costRate > 0) {
-                    itemSummary += `\n  منافع: ${profitPerUnit} PKR فی ${existing.unit}`;
-                    if (profitPerPao !== null) {
-                        itemSummary += ` (${profitPerPao} PKR فی پاؤ)`;
-                    }
-                    itemSummary += ` | ${qty} ${existing.unit} پر کل منافع: ${profitForQty} PKR`;
-                }
-                if (Number(existing.stock) > 0) {
-                    itemSummary += `\n  (موجودہ گودام اسٹاک: ${existing.unit}${existing.stock} محفوظ ہے)`;
-                }
-                lines.push(itemSummary);
+                existingGodam.name = canonName;
+                if (brandVal) existingGodam.brand = brandVal;
+                existingGodam.unit = unit;
+                if (perKgSell > 0) existingGodam.rate = perKgSell;
+                if (perKgCost > 0) existingGodam.costRate = perKgCost;
+                godam[key] = existingGodam;
+
+                profitLedger[canonName] = {
+                    name: canonName,
+                    qty: qty,
+                    unit: unit,
+                    costRate: perKgCost,
+                    sellRate: perKgSell,
+                    profitPerUnit: profitPerUnit,
+                    totalProfit: totalProfit
+                };
             });
 
             persistState();
-            const finalText = 'جی بالکل، ریٹ اور منافع کا حساب درست ہو گیا ہے:\n' + lines.join('\n\n');
-            showUrduInfo(finalText, formatGodamDetailed());
-            statusMsg.textContent = 'ریٹ اور منافع کا حساب سیٹ ہو گیا';
+
+            const allEntries = Object.values(profitLedger);
+            const grandTotalProfit = Number(allEntries.reduce((s, x) => s + (Number(x.totalProfit) || 0), 0).toFixed(2));
+
+            const itemLines = allEntries.map((item, idx) => {
+                const stockInfo = godam[findGodamKey(item.name) || item.name];
+                const gStock = stockInfo ? Number(stockInfo.stock) || 0 : 0;
+                return `${idx + 1}. ${item.name} (${item.qty} ${item.unit}): خرید ${item.costRate} PKR/${item.unit} | بیچ ${item.sellRate} PKR/${item.unit}\n   1 ${item.unit} منافع: ${item.profitPerUnit} PKR | کل منافع (${item.qty} ${item.unit}): ${item.totalProfit} PKR (اسٹاک: ${item.unit}${gStock})`;
+            });
+
+            const finalText = `جی بالکل، تمام ${allEntries.length} آئٹمز کا خرید/بیچ ریٹ اور منافع محفوظ ہو گیا ہے:\n\n` +
+                itemLines.join('\n\n') +
+                `\n\n==============================\nمجموعی کل منافع (سب آئٹمز): ${grandTotalProfit} PKR`;
+
+            showUrduInfo(finalText, finalText);
+            statusMsg.textContent = `کل ${allEntries.length} آئٹمز کا منافع اپڈیٹ ہو گیا`;
         }
 
         function findGodamKey(name) {
@@ -1322,17 +1380,6 @@ Return ONLY valid JSON:
             const totalSale = statsList.reduce((s, x) => s + x.saleTotal, 0);
             const totalProfit = statsList.reduce((s, x) => s + (x.hasCost ? x.profitTotal : 0), 0);
 
-            const missingCostGodamItems = Object.keys(godam)
-                .map(k => godam[k])
-                .filter(g => !(Number(g.costRate) > 0))
-                .map(g => g.name);
-
-            const missingCostSoldItems = statsList
-                .filter(x => !x.hasCost)
-                .map(x => x.name);
-
-            const allMissing = [...new Set([...missingCostGodamItems, ...missingCostSoldItems])];
-
             const lines = statsList.map(x => {
                 const pText = x.hasCost ? `${x.profitTotal} PKR پرافٹ` : `خرید ریٹ معلوم نہیں`;
                 return `• ${x.name}: بکا ${x.unit}${x.qtySold} | سیل ${x.saleTotal} PKR | ${pText}`;
@@ -1341,14 +1388,9 @@ Return ONLY valid JSON:
             const header = `${periodLabel} کا حساب:\nکل بکا ہوا مال: ${totalSale} PKR\nکل پرافٹ: ${totalProfit} PKR`;
             const detailSection = lines.length > 0 ? `\n\nتفصیل:\n` + lines.join('\n') : `\n\nاس مدت میں کوئی بکا ہوا آئٹم نہیں ملا۔`;
 
-            let alertMsg = '';
-            if (allMissing.length > 0 && !targetNorm) {
-                alertMsg = `آپ نے صرف ان آئٹمز کا حساب مکمل کیا ہے جن کا خرید/بیچ ریٹ دیا گیا تھا۔ باقی آئٹمز (${allMissing.join('، ')}) کا خرید ریٹ آپ نے نہیں بتایا۔`;
-            }
-
             return {
                 text: header + detailSection,
-                alert: alertMsg
+                alert: ''
             };
         }
 
@@ -1532,7 +1574,6 @@ Return ONLY valid JSON:
 
                     const existing = godam[key] || { name: canonName, brand: brandVal, stock: 0, unit: unit, rate: 0, costRate: 0 };
 
-                    // Only modify stock when an explicit positive quantity is given outside rate_only mode
                     const hasExplicitQty = u.qty !== null && u.qty !== undefined && !Number.isNaN(Number(u.qty)) && Number(u.qty) > 0 && u.mode !== 'rate_only';
                     if (hasExplicitQty) {
                         const qty = Number(u.qty);
@@ -1766,7 +1807,6 @@ Return ONLY valid JSON:
                 return;
             }
 
-            // Default: bill_add
             if (p.customer_name) {
                 currentBill.customerName = p.customer_name.trim();
             }
@@ -1796,7 +1836,6 @@ Return ONLY valid JSON:
                 const gItem = gKey ? godam[gKey] : null;
                 const spokenQty = Number(item.qty) || 0;
                 const unit = item.unit || (gItem && gItem.unit) || (brandVal ? 'pcs' : 'kg');
-
                 const spokenPerKgRate = toPerKgRate(item.rate, item.rate_basis, unit);
 
                 if (!gItem && (!spokenPerKgRate || spokenPerKgRate <= 0)) {
@@ -1823,10 +1862,6 @@ Return ONLY valid JSON:
                 let rate = spokenPerKgRate;
                 if ((!rate || rate <= 0) && gItem && Number(gItem.rate) > 0) {
                     rate = Number(gItem.rate);
-                }
-                if (gItem && rate > 0 && String(item.rate_basis).toLowerCase() === 'pao' && unit === 'kg') {
-                    gItem.rate = rate;
-                    persistState();
                 }
 
                 if (finalQty <= 0) {
